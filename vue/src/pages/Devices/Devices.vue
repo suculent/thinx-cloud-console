@@ -148,13 +148,13 @@
                 @click="buildDevice(device)"
               />
               <IconButton
-                icon="fa fa-eye"
-                :label="hasBuild(device) ? 'View log' : 'No build yet'"
+                icon="fa fa-file-text-o"
+                :label="hasBuild(device) ? 'Log' : 'No build yet'"
                 :disabled="!hasBuild(device)"
                 data-cy="row-log"
                 @click="openLastBuild(device)"
               />
-              <IconButton icon="fa fa-pencil" label="Edit" data-cy="row-detail" @click="viewDevice(device.udid)" />
+              <IconButton icon="fa fa-eye" label="View" data-cy="row-detail" @click="viewDevice(device.udid)" />
               <IconButton icon="fa fa-trash" label="Revoke" variant="danger" data-cy="row-revoke" @click="revokeRow(device.udid)" />
             </td>
           </tr>
@@ -237,13 +237,13 @@
               @click="buildDevice(device)"
             />
             <IconButton
-              icon="fa fa-eye"
-              :label="hasBuild(device) ? 'View log' : 'No build yet'"
+              icon="fa fa-file-text-o"
+              :label="hasBuild(device) ? 'Log' : 'No build yet'"
               :disabled="!hasBuild(device)"
               data-cy="card-log"
               @click="openLastBuild(device)"
             />
-            <IconButton icon="fa fa-pencil" label="Edit" class="ml-auto" data-cy="card-detail" @click="viewDevice(device.udid)" />
+            <IconButton icon="fa fa-eye" label="View" class="ml-auto" data-cy="card-detail" @click="viewDevice(device.udid)" />
           </div>
         </b-card>
       </b-col>
