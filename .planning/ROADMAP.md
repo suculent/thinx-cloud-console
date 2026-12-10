@@ -197,6 +197,7 @@ Plans:
 - Sub-slices, in order: **5a** simple CRUD pages plus the shared `List`, `IconButton` and `PlatformBullet` components, which prove the modal and form patterns on low-stakes pages; **5b** Devices, Device Detail and `BuildLogDialog`.
 - Research flag for 5b (`--research-phase`): DeviceDetail is 937 LOC with the densest `b-*` usage, `BFormTags`, modal-heavy flows and confirm-on-leave. Also `require.context` becomes `import.meta.glob`, and moment becomes dayjs `relativeTime` with the same buckets.
 - Rules for every page port: stay on Options API; use an allowlist codemod plus hand review of events, `v-model` and slots; keep plain `<table>` (no `BTable`); `mapGetters` stays in `methods:` (v1.999 Phase 6 convention).
+- Devices list Actions labels (Vue 2 parity-fix 2026-12-10): per-row/-card actions are **Build**, **Log** (`fa fa-file-text-o`, opens the build log; `data-cy` row-log/card-log), **View** (`fa fa-eye`, opens Device Detail; `data-cy` row-detail/card-detail) and **Revoke** — NOT the former "View log"/"Edit (pencil)". The Vue 3 port must match; the oracle `device-list-parity.cjs` already asserts Log/View.
 - Permitted non-parity changes are only those forced by the swap: Bootstrap 5 visual deltas, toast look, Chart.js 4 rendering and dayjs wording.
 
 ### Phase 6: History, Account, Transformers & Dashboard Views
