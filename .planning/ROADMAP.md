@@ -30,7 +30,7 @@ All 11 v1.999 phases are complete and archived. Per-phase detail lives in [`mile
 
 - [x] **Phase 1: Spikes, Parity Oracle & Dead-Code Cleanup (on Vue 2)** - Resolve the riskiest unknowns, delete dead code, harden Cypress/selectors on Vue 2 ✓ 2026-12-03
 - [x] **Phase 2: Toolchain & Dark Delivery Skeleton** - Vue 3 app builds at pinned versions and rides dark in the production image behind a canary cookie (completed 2026-12-09)
-- [ ] **Phase 3: Shell, Auth & UI Primitive Layer** - Login/OAuth/reset, session core, app shell, BS5 theme, modal/toast/alert layer, Rollbar plugin
+- [x] **Phase 3: Shell, Auth & UI Primitive Layer** - Login/OAuth/reset, session core, app shell, BS5 theme, modal/toast/alert layer, Rollbar plugin (completed 2026-12-10)
 - [ ] **Phase 4: Pinia Stores & Ported Logic Tests** - Remaining Vuex modules converted mechanically; logic specs ported to Vitest
 - [ ] **Phase 5: Fleet Management Views** - CRUD pages, Devices list, Device Detail, Build-Log dialog at parity
 - [ ] **Phase 6: History, Account, Transformers & Dashboard Views** - Remaining views at parity, incl. the CodeMirror 6 editor and chart.js 4 dashboard
@@ -145,7 +145,7 @@ Plans:
   3. The shell (Layout, Header, Sidebar, Footer, ImpersonationBanner) renders in the ported Bootstrap 5.3 theme: `variant="default"` renders, checkboxes look right, and the impersonation countdown ticks and stops when the banner unmounts (no leaked timer).
   4. `useConfirm()` resolves true only on an explicit OK and treats Esc, backdrop and a thrown error as cancel, keeps the "Keep editing" focus contract, and works from a `beforeRouteLeave` guard outside `setup()`. `notify()` toasts appear at 10 s by default and 2 s for copy confirmations, and the alert, tabs and checkbox wrappers pass contract tests. No `[Vue warn]` is emitted.
   5. An error thrown in a Vue 3 component reaches Rollbar through the hand-written plugin with `token`/`jwt`/`api_key` fields redacted, and the token guard, `scrubFields`, `scrubTelemetryInputs`, capture flags, `environment`/`code_version` and `source_map_enabled:false` are unchanged from Vue 2.
-**Plans**: 8/9 plans executed
+**Plans**: 9/9 plans complete
 - [x] 03-01-PLAN.md
 - [x] 03-02-PLAN.md
 - [x] 03-03-PLAN.md
@@ -154,7 +154,7 @@ Plans:
 - [x] 03-06-PLAN.md
 - [x] 03-07-PLAN.md
 - [x] 03-08-PLAN.md
-- [ ] 03-09-PLAN.md
+- [x] 03-09-PLAN.md
 **UI hint**: yes
 
 **Notes:**
@@ -251,6 +251,7 @@ Plans:
 - Research flag (`--research-phase`): the D-15 gluster edit procedure, the shared-file safety for `thinx_console`, and rollback ownership.
 - CSP stays unchanged in the flip release. Any CSP subtraction (origins only Vue 2 needed) happens only after the window and follows the same 4-file lockstep. Broader CSP tightening (SEC-CSP-05) stays deferred (DEFER-05).
 - Deployment flow: push `services/console` to `thinx-staging`, bump the parent submodule pointer, push the parent to `thinx-staging`; CircleCI builds and Swarmpit rolls out. Edge or nginx changes on the gluster side are manual `docker service update` only, never `restart.sh` or `docker stack deploy`.
+- Vue 3 password-reset link host (deferred from Phase 3, 03-09 canary): `owner.js:548` builds the reset link from a single `app_config.public_url` and redirects `reset_console="vue"` to `/#/password-reset` on that host. Production has two hosts (`rtm.thinx.cloud` = legacy/API, `console.thinx.cloud` = Vue), so a `client:"vue"` reset currently points at the wrong host. When Vue 3 becomes the default, the vue reset-console redirect must target the Vue console host. The Vue 3 reset page itself is correct (`auth.js` sends `client:"vue"`).
 
 ## Progress
 
@@ -261,7 +262,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8
 |-------|-----------|----------------|--------|-----------|
 | 1. Spikes, Parity Oracle & Dead-Code Cleanup | v2.0 | 13/13 | Complete    | 2026-12-03 |
 | 2. Toolchain & Dark Delivery Skeleton | v2.0 | 4/4 | Complete    | 2026-12-09 |
-| 3. Shell, Auth & UI Primitive Layer | v2.0 | 8/9 | In Progress | - |
+| 3. Shell, Auth & UI Primitive Layer | v2.0 | 9/9 | Complete    | 2026-12-10 |
 | 4. Pinia Stores & Ported Logic Tests | v2.0 | 0/TBD | Not started | - |
 | 5. Fleet Management Views | v2.0 | 0/TBD | Not started | - |
 | 6. History, Account, Transformers & Dashboard Views | v2.0 | 0/TBD | Not started | - |

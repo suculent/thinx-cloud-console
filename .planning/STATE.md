@@ -2,20 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v2.0
 milestone_name: Vue 3.5 Migration
-current_phase: 03
-current_phase_name: Shell, Auth & UI Primitive Layer
-status: executing
-stopped_at: Phase 3 wave 6 complete (6/9 plans); resume at wave 7 (03-08)
-last_updated: "2026-12-09T22:46:56.821Z"
-last_activity: 2026-12-09
-last_activity_desc: Phase 03 waves 1-6 complete; wave 7 pending
-state_head: 990882aaf3d550ee0ad544cb1cd579293d2ae2fe
+current_phase: 4
+current_phase_name: Pinia Stores & Ported Logic Tests
+status: planning
+stopped_at: Phase 3 complete, ready to plan Phase 4
+last_updated: "2026-12-10T11:01:20.450Z"
+last_activity: 2026-12-10
+last_activity_desc: Phase 3 complete, transitioned to Phase 4
+state_head: eb96f965a88c0a703dc243ed9b6098ec618b154a
 progress:
   total_phases: 8
-  completed_phases: 2
+  completed_phases: 3
   total_plans: 26
-  completed_plans: 23
-  percent: 25
+  completed_plans: 26
+  percent: 38
 ---
 
 # Project State
@@ -29,17 +29,17 @@ See: `.planning/PROJECT.md` (updated 2026-12-03 after Phase 01)
 
 ## Current Position
 
-Phase: 03 (Shell, Auth & UI Primitive Layer) — CODE COMPLETE, awaiting operator canary
-Plan: 9 of 9 (all code done; 03-09 Task 3 = blocking-human canary checkpoint, PENDING)
-Status: Phase 03 code complete; all automated gates green; operator sign-off required to close
-Last activity: 2026-12-10 — Phase 03 waves 7-8 executed; quick task 261209-wvz (esp-idf #589) shipped
+Phase: 4 — Pinia Stores & Ported Logic Tests
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-12-10 — Phase 3 complete, transitioned to Phase 4
 
-Progress: [██████████] Phase 03 code 9/9; pending operator canary, then Phases 4-8
+Progress: [████░░░░░░] 38%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 13
+- Total plans completed: 22
 - Average duration: -
 - Total execution time: 0.0 hours
 
@@ -48,6 +48,7 @@ Progress: [██████████] Phase 03 code 9/9; pending operator c
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | 01 | 13 | - | - |
+| 3 | 9 | - | - |
 
 *Updated after each plan completion*
 **Per-Plan Metrics:**
@@ -138,7 +139,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 ## Session Continuity
 
 Last session: 2026-12-10
-Stopped at: Phase 3 CODE COMPLETE (9/9 plans; waves 7-8 = 03-08 shell frame, 03-07 auth pages, 03-09 Tasks 1-2 Header/Notifications/ImpersonationBanner). Blocked on 03-09 Task 3 — the operator visual-parity (459/460·767/768·991/992 px vs Vue 2) + live OAuth/password-reset canary walk via the `thx_console=next` cookie on console.thinx.cloud (resume signal "approved"). Also shipped quick task 261209-wvz (esp-idf platform, issue #589; commits 990882a/24d80c8, not deployed).
+Stopped at: Phase 3 complete, ready to plan Phase 4
 Resume file: .planning/phases/03-shell-auth-ui-primitive-layer/03-09-PLAN.md (Task 3 checkpoint)
 
 Phase 01 state:

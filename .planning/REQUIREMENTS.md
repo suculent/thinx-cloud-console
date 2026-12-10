@@ -35,11 +35,11 @@
 
 ### Shell, routing & auth (AUTH)
 
-- [ ] **AUTH-01**: Framework-agnostic core (`core/api.js`, `utils/*`, `config.js`) is copied into the Vue 3 app, with a CI drift-guard that fails if it diverges from the frozen Vue 2 copies.
-- [ ] **AUTH-02**: The router uses `createWebHashHistory()` with guards ported verbatim, a single exported `PUBLIC_PATHS`, the catch-all, and `isReady()`-gated boot (deep links like `/#/oauth-return`, `/#/password-reset` work).
-- [ ] **AUTH-03**: Session/auth/CSRF behavior is at parity: memory-only tokens, cookie hydrate, XSRF prime+retry, the `clearSession` chokepoint, and profile reset on identity switch (admin guard fails closed).
-- [ ] **AUTH-04**: Login, OAuth-return, Password-reset, and Error pages work at parity (verified by the `login`/`oauth-return`/`deep-link`/`auth-extras` Cypress specs plus a canary run on the real URL for OAuth + reset).
-- [ ] **AUTH-05**: The app shell (Layout, Header, Sidebar, Footer, ImpersonationBanner) renders at parity, including the impersonation countdown (which depends on a lifecycle hook that changed name in Vue 3).
+- [x] **AUTH-01**: Framework-agnostic core (`core/api.js`, `utils/*`, `config.js`) is copied into the Vue 3 app, with a CI drift-guard that fails if it diverges from the frozen Vue 2 copies.
+- [x] **AUTH-02**: The router uses `createWebHashHistory()` with guards ported verbatim, a single exported `PUBLIC_PATHS`, the catch-all, and `isReady()`-gated boot (deep links like `/#/oauth-return`, `/#/password-reset` work).
+- [x] **AUTH-03**: Session/auth/CSRF behavior is at parity: memory-only tokens, cookie hydrate, XSRF prime+retry, the `clearSession` chokepoint, and profile reset on identity switch (admin guard fails closed).
+- [x] **AUTH-04**: Login, OAuth-return, Password-reset, and Error pages work at parity (verified by the `login`/`oauth-return`/`deep-link`/`auth-extras` Cypress specs plus a canary run on the real URL for OAuth + reset).
+- [x] **AUTH-05**: The app shell (Layout, Header, Sidebar, Footer, ImpersonationBanner) renders at parity, including the impersonation countdown (which depends on a lifecycle hook that changed name in Vue 3).
 
 ### State management (STATE)
 
@@ -48,10 +48,10 @@
 
 ### UI primitive layer & theme (UI)
 
-- [ ] **UI-01**: A `useConfirm()` service + `AppModal` (defaulting `lazy unmount-lazy`) replaces the `$bvModal`/`msgBoxConfirm` layer across all 41 call sites; it resolves true only on explicit OK, treats Esc/backdrop/throw as cancel, keeps the "Keep editing" focus contract, and works from `beforeRouteLeave` (outside `setup()`).
-- [ ] **UI-02**: A `notify()` helper over bootstrap-vue-next `useToast()` covers all `$toasted` call sites at parity (10s default, 2s copy confirmations).
-- [ ] **UI-03**: Alert/tabs/checkbox contract wrappers absorb the Vue3/BS5 event+prop drift (`@dismissed` removal, `b-tabs` id-vs-index `v-model`, checkbox `@change` native Event) so pages keep parity behavior.
-- [ ] **UI-04**: The Bootstrap 5.3 SCSS theme is ported variable-by-variable (allowlist codemod, not blind regex), with `$theme-colors` including `default` so `variant="default"` renders; `awesome-bootstrap-checkbox` is audited against BS5 `.form-check`.
+- [x] **UI-01**: A `useConfirm()` service + `AppModal` (defaulting `lazy unmount-lazy`) replaces the `$bvModal`/`msgBoxConfirm` layer across all 41 call sites; it resolves true only on explicit OK, treats Esc/backdrop/throw as cancel, keeps the "Keep editing" focus contract, and works from `beforeRouteLeave` (outside `setup()`).
+- [x] **UI-02**: A `notify()` helper over bootstrap-vue-next `useToast()` covers all `$toasted` call sites at parity (10s default, 2s copy confirmations).
+- [x] **UI-03**: Alert/tabs/checkbox contract wrappers absorb the Vue3/BS5 event+prop drift (`@dismissed` removal, `b-tabs` id-vs-index `v-model`, checkbox `@change` native Event) so pages keep parity behavior.
+- [x] **UI-04**: The Bootstrap 5.3 SCSS theme is ported variable-by-variable (allowlist codemod, not blind regex), with `$theme-colors` including `default` so `variant="default"` renders; `awesome-bootstrap-checkbox` is audited against BS5 `.form-check`.
 
 ### Device management (DEV)
 
@@ -88,7 +88,7 @@
 
 ### Observability (OBS)
 
-- [ ] **OBS-01**: A hand-written Vue 3 Rollbar plugin (plain `rollbar` 4.x) sets `app.config.errorHandler`, provides `$rollbar`, and carries over verbatim the token guard (`/^[0-9a-f]{32,}$/i`, never length-pinned), the 8-entry `scrubFields`, `scrubTelemetryInputs`, capture flags, `payload.environment`/`code_version`, and `source_map_enabled:false` — proven by SPIKE-02's redaction test.
+- [x] **OBS-01**: A hand-written Vue 3 Rollbar plugin (plain `rollbar` 4.x) sets `app.config.errorHandler`, provides `$rollbar`, and carries over verbatim the token guard (`/^[0-9a-f]{32,}$/i`, never length-pinned), the 8-entry `scrubFields`, `scrubTelemetryInputs`, capture flags, `payload.environment`/`code_version`, and `source_map_enabled:false` — proven by SPIKE-02's redaction test.
 
 ### Security surfaces & CSP (SEC)
 
@@ -152,16 +152,16 @@
 | TOOL-05 | Phase 2 | Done |
 | TOOL-06 | Phase 2 | Done |
 | TOOL-07 | Phase 2 | Done |
-| AUTH-01 | Phase 3 | Pending |
-| AUTH-02 | Phase 3 | Pending |
-| AUTH-03 | Phase 3 | Pending |
-| AUTH-04 | Phase 3 | Pending |
-| AUTH-05 | Phase 3 | Pending |
-| UI-01 | Phase 3 | Pending |
-| UI-02 | Phase 3 | Pending |
-| UI-03 | Phase 3 | Pending |
-| UI-04 | Phase 3 | Pending |
-| OBS-01 | Phase 3 | Pending |
+| AUTH-01 | Phase 3 | Complete |
+| AUTH-02 | Phase 3 | Complete |
+| AUTH-03 | Phase 3 | Complete |
+| AUTH-04 | Phase 3 | Complete |
+| AUTH-05 | Phase 3 | Complete |
+| UI-01 | Phase 3 | Complete |
+| UI-02 | Phase 3 | Complete |
+| UI-03 | Phase 3 | Complete |
+| UI-04 | Phase 3 | Complete |
+| OBS-01 | Phase 3 | Complete |
 | STATE-01 | Phase 4 | Pending |
 | STATE-02 | Phase 4 | Pending |
 | TEST-02 | Phase 4 | Pending |
