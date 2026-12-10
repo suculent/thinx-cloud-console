@@ -140,7 +140,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 Last session: 2026-12-10
 Stopped at: Phase 3 complete, ready to plan Phase 4
-Resume file: .planning/phases/03-shell-auth-ui-primitive-layer/03-09-PLAN.md (Task 3 checkpoint)
+Resume file: .planning/SESSION-HANDOFF-2026-12-10.md (full handoff; resume at Phase 4 via /gsd-autonomous)
 
 Phase 01 state:
 - All 13 plans complete. Production deploy live and proven (console e934084, image …5a8c3504; served-bundle symbol proof passed).
