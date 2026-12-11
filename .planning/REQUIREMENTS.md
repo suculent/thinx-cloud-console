@@ -43,8 +43,8 @@
 
 ### State management (STATE)
 
-- [ ] **STATE-01**: All 17 Vuex modules are converted to Pinia options-style stores in one mechanical pass (no store rewrites), with `$api` injected via a Pinia plugin and cross-store calls made lazily inside actions.
-- [ ] **STATE-02**: Store action semantics are preserved and proven by ported logic specs (e.g. network error throws; a refused mutation keeps the existing list; the "profile is `{}` until fetched" admin-guard sentinel is preserved).
+- [x] **STATE-01**: All 17 Vuex modules are converted to Pinia options-style stores in one mechanical pass (no store rewrites), with `$api` injected via a Pinia plugin and cross-store calls made lazily inside actions.
+- [x] **STATE-02**: Store action semantics are preserved and proven by ported logic specs (e.g. network error throws; a refused mutation keeps the existing list; the "profile is `{}` until fetched" admin-guard sentinel is preserved).
 
 ### UI primitive layer & theme (UI)
 
@@ -98,7 +98,7 @@
 ### Test oracle (TEST)
 
 - [x] **TEST-01**: Cypress is upgraded to 16 on the Vue 2 app first (config→`cypress.config.js`, `testIsolation`), with selectors hardened to `data-cy`, so the same specs run against both apps.
-- [ ] **TEST-02**: Logic-level unit specs are ported from the Vue-2-bound `tests/unit/*.cjs` harness to Vitest; the `.cjs` suite stays green on the frozen Vue 2 tree.
+- [x] **TEST-02**: Logic-level unit specs are ported from the Vue-2-bound `tests/unit/*.cjs` harness to Vitest; the `.cjs` suite stays green on the frozen Vue 2 tree.
 - [ ] **TEST-03**: A Vue-warning-fails-test gate and a CI grep gate for Vue-2 constructs are in place; `csp-browser.cjs` is updated for Vue 3 (`__vue_app__`), and `table-row-contrast.cjs` is replaced by a browser computed-style contrast test; `perf-budget.json` patterns are re-baselined against Vite output.
 
 ### Cutover & retirement (CUT)
@@ -162,9 +162,9 @@
 | UI-03 | Phase 3 | Complete |
 | UI-04 | Phase 3 | Complete |
 | OBS-01 | Phase 3 | Complete |
-| STATE-01 | Phase 4 | Pending |
-| STATE-02 | Phase 4 | Pending |
-| TEST-02 | Phase 4 | Pending |
+| STATE-01 | Phase 4 | Complete |
+| STATE-02 | Phase 4 | Complete |
+| TEST-02 | Phase 4 | Complete |
 | MGMT-01 | Phase 5 | Pending |
 | MGMT-02 | Phase 5 | Pending |
 | MGMT-03 | Phase 5 | Pending |

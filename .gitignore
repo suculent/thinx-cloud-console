@@ -14,5 +14,7 @@ yarn.lock
 !vue/next/yarn.lock
 .dccache
 settings.json
+# Vitest cache (Phase 4 logic-spec harness, vue/next)
+vue/next/.vitest/
 # Nightshift plan artifacts (keep out of version control)
 .nightshift-plan

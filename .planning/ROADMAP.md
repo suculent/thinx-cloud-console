@@ -177,16 +177,16 @@ Plans:
 
 Plans:
 **Wave 1**
-- [ ] 04-01-PLAN.md — Tracer: Vitest harness installed + apikeys ported end-to-end with a green logic spec (STATE-01/02, TEST-02; vitest legitimacy checkpoint T-04-SC)
+- [x] 04-01-PLAN.md — Tracer: Vitest harness installed + apikeys ported end-to-end with a green logic spec (STATE-01/02, TEST-02; vitest legitimacy checkpoint T-04-SC)
 
 **Wave 2** *(blocked on Wave 1)*
-- [ ] 04-02-PLAN.md — CRUD list stores: channels, repositories, enviros (STATE-01/02)
-- [ ] 04-03-PLAN.md — devices + rsakeys (the `{...item, id}` family) (STATE-01/02)
-- [ ] 04-04-PLAN.md — transformers + admin (STATE-01/02)
-- [ ] 04-05-PLAN.md — auditlog + stats (never-throw loaders + cross-store `fetchDashboard`) (STATE-01/02)
+- [x] 04-02-PLAN.md — CRUD list stores: channels, repositories, enviros (STATE-01/02)
+- [x] 04-03-PLAN.md — devices + rsakeys (the `{...item, id}` family) (STATE-01/02)
+- [x] 04-04-PLAN.md — transformers + admin (STATE-01/02)
+- [x] 04-05-PLAN.md — auditlog + stats (never-throw loaders + cross-store `fetchDashboard`) (STATE-01/02)
 
 **Wave 3** *(blocked on Wave 2)*
-- [ ] 04-06-PLAN.md — Structure gate (V11), admin-guard fail-closed proof (V6), dual-suite integration + `Notifications.vue` comment reword (STATE-01/02, TEST-02)
+- [x] 04-06-PLAN.md — Structure gate (V11), admin-guard fail-closed proof (V6), dual-suite integration + `Notifications.vue` comment reword (STATE-01/02, TEST-02)
 
 **Notes:**
 - Requirement-count discrepancy to resolve in plan-phase: STATE-01 says "17 Vuex modules", but `vue/src/store/index.js` registers 14. The 17 are the files in `vue/src/store/`: 14 modules, `index.js` (replaced by `createPinia()`), and two plain helpers (`auth-storage.js`, `logPaging.js`) that are framework-agnostic and are copied as-is under the drift-guard. Treat "all 14 modules converted" as the real acceptance bar.
@@ -276,7 +276,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8
 | 1. Spikes, Parity Oracle & Dead-Code Cleanup | v2.0 | 13/13 | Complete    | 2026-12-03 |
 | 2. Toolchain & Dark Delivery Skeleton | v2.0 | 4/4 | Complete    | 2026-12-09 |
 | 3. Shell, Auth & UI Primitive Layer | v2.0 | 9/9 | Complete    | 2026-12-10 |
-| 4. Pinia Stores & Ported Logic Tests | v2.0 | 0/6 | Not started | - |
+| 4. Pinia Stores & Ported Logic Tests | v2.0 | 6/6 | Complete    | 2026-12-11 |
 | 5. Fleet Management Views | v2.0 | 0/TBD | Not started | - |
 | 6. History, Account, Transformers & Dashboard Views | v2.0 | 0/TBD | Not started | - |
 | 7. Parity Sweep & Hardening | v2.0 | 0/TBD | Not started | - |
