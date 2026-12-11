@@ -58,6 +58,36 @@ Per-row / per-card actions are **Build**, **Log** (`fa fa-file-text-o`, opens th
 `data-cy` `row-log`/`card-log`), **View** (`fa fa-eye`, opens Device Detail; `data-cy`
 `row-detail`/`card-detail`) and **Revoke**. NOT the former "View log" / "Edit (pencil)". The
 oracle `device-list-parity.cjs` already asserts Log/View — the Vue 3 port must match it.
+Per-row order: `row-build, row-log, row-detail, row-revoke`; the grid card has NO Revoke. Bulk
+actions are Revoke, Transfer, Push Config (NO bulk Build). The Devices list filters by **platform
+pills**, not category. Repositories has **no device-count column** (REPO-05 is deferred in the
+frozen store). The RSA Keys page is titled **"Deploy Keys"**. (These correct loose ROADMAP wording;
+parity follows the frozen code.)
+
+### D-06 — DeviceMap ported now with amCharts 4 (operator decision 2026-12-11)
+The frozen `DeviceDetail.vue` renders an amCharts 4 `<device-map>` (live in prod `ff1c41c`;
+asserted by the shared `device-map.spec.js`). It is ported in 5b under strict parity. This requires
+NEW one-way dependencies in `vue/next`, each exact-pinned and gated by a **blocking-human
+legitimacy checkpoint** (like Phase 4's vitest gate), installed `--ignore-scripts`, enforced in the
+Phase-5 `pins.cjs` block:
+- `dayjs@1.11.23` (needed regardless, for `relativeTime` "Last seen"; keep the `if (!val) return '—'`
+  guard so null/0/garbage never renders a literal `0`; moment must NOT be installed)
+- `amcharts4@4.10.40`
+- `amcharts4-geodata@4.1.32` (NOT 4.1.33 — flagged SUS-too-new; 4.1.32 is what the frozen
+  yarn.lock resolves)
+- `d3-color@3.1.0`
+Never `yarn remove` amcharts (operator standing rule). The 73 `b_medium_01..73.png` ioticon assets
+must be copied byte-identical into `vue/next/src/assets/thinx/ioticons/` (`require.context` →
+`import.meta.glob`).
+
+### D-07 — Oracle & CI scope (planner must cover in Wave 0)
+The shared frozen Cypress specs run unmodified against vue/next via `run-oracle.sh`, BUT the CI job
+`oracle_vue_next` currently runs only vue/next-local specs — a plan must EXTEND that CI command to
+gate the Phase 5 shared specs. Several D-04 invariants have NO oracle in either tree (one-time
+modals appear exactly once, selection pruned after revoke, Esc/backdrop cancel, confirm-on-leave
+with "Keep editing" focused, Last-seen never 0, UNREG-01 mixed-case guard) — Wave 0 adds new Vue 3
+specs for these. API Keys and Mesh Channels have no oracle at all → new specs required.
+`build-log-search.spec.js` needs the Phase 6 History page and is OUT of scope for Phase 5.
 
 ## Carry-in concerns from Phase 4 (address during this phase)
 
