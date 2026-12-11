@@ -1,6 +1,6 @@
 ---
 phase: 01-spikes-parity-oracle-dead-code-cleanup-on-vue-2
-verified: 2026-12-02T00:00:00Z
+verified: 2026-12-11T00:00:00Z
 status: passed
 score: 9/9 must-haves verified
 covered_files:
@@ -96,129 +96,142 @@ covered_files:
   - "vue/tests/unit/milestone-v116.cjs"
   - "vue/tests/unit/transformers-enviros.cjs"
   - "vue/yarn.lock"
-covered_digest: "v4:sha256:19215e3e714fc28a035360e504261b74b53840bb6bf7dff584929710476cfba1"
+covered_digest: "v4:sha256:111af81fa78ad91a0dbedf54d12e59375a92b84e42d6b4962c3062ad404017ea"
 behavior_unverified: 0
 overrides_applied: 0
-human_verification:
-  - test: "On https://console.thinx.cloud (cleaned, frozen Vue 2 build, console e934084), open the Dashboard and a Device Detail page and confirm the amCharts device map still renders and nothing is visually broken by the CLEAN-01 dead-code removal."
-    expected: "The device map renders on both Dashboard and Device Detail exactly as before CLEAN-01; no blank panel, console error, or layout break."
-    why_human: "Visual render of a live amCharts map in a browser cannot be asserted programmatically; the automated served-bundle symbol proof (amcharts/worldLow/device-map PRESENT, apexcharts/v-calendar ABSENT) already passed, but it proves the symbols are shipped, not that the map draws."
+re_verification:
+  previous_status: human_needed
+  previous_score: 9/9
+  gaps_closed:
+    - "Device map renders on live Dashboard + Device Detail (human check): operator recorded PASS in 01-UAT.md (status complete, 1/1 passed, 2026-12-03)"
+  gaps_remaining: []
+  regressions: []
 ---
 
 # Phase 1: Spikes, Parity Oracle & Dead-Code Cleanup (on Vue 2) Verification Report
 
 **Phase Goal:** The riskiest unknowns are resolved with evidence, the Vue 2 app is a clean, tagged, security-only baseline, and the parity oracle (Cypress 16 on `data-cy` selectors) runs against Vue 2 before any Vue 3 code exists.
-**Verified:** 2026-12-02
-**Status:** human_needed
-**Re-verification:** No — initial verification
+**Verified:** 2026-12-11
+**Status:** passed
+**Re-verification:** Yes — fingerprint refresh after post-phase edits to the frozen Vue 2 tree (#589 esp-idf platform quick task, Devices Log/View relabel, v1.18 close-out test updates). No Phase 1 regression found.
+
+## Re-verification Summary
+
+The prior report went stale because six covered files changed after it was written: `vue/scripts/check-vue2-constructs.cjs`, `vue/scripts/fixtures/vue2-constructs-seed.vue`, `vue/src/pages/Devices/Devices.vue`, `vue/tests/security/README.md`, `vue/tests/unit/close-out-v118.cjs`, `vue/tests/unit/device-list-parity.cjs`. Each was traced to a later commit, and each commit is trailered `Vue2-Freeze:` as the freeze policy requires:
+
+| Commit | Change | Freeze trailer |
+|--------|--------|----------------|
+| `7b2c2be` | Devices row actions relabelled Log/View (data-cy hooks unchanged); `device-list-parity.cjs` updated | parity-fix |
+| `c9aacb6` | Vue 2 unit tests updated for `esp-idf` platform (#589) | parity-fix |
+| `990882a` | `esp-idf` platform added to `platforms.js` / `_platforms.scss` (#589) | parity-fix |
+| `5cab2df` | Construct gate narrowed so `@dismissed` is flagged only on `b-alert`/`b-modal` tags (Phase 3 wrapper components may emit it); seed fixture + selftest extended | parity-fix |
+| `31dfb27` | Dual-dist Dockerfile / cookie `map` in `default.conf` (Phase 2 delivery skeleton) | parity-fix |
+| `3e14242` | nginx 1.31.9 to 1.31.10 CVE bump | security |
+
+None of these touch the artifacts Phase 1 truths depend on in a way that weakens them. The one substantive change to a Phase 1 deliverable is the construct gate (`5cab2df`); its selftest grew from 20 to 26 checks and still fails on the seeded fixture (strict run on the fixture exits 2).
 
 ## Goal Achievement
 
-The phase goal has three clauses; all three are met in the codebase:
+The phase goal has three clauses; all three still hold in the current tree:
 
-1. **Riskiest unknowns resolved with evidence** — `01-SPIKES.md` carries evidence-backed GO verdicts for SPIKE-01 through SPIKE-05 (plus the amCharts-under-Vite addendum), each dated, with the scratch-only discipline honoured (no spike code in the repo).
-2. **Clean, tagged, security-only Vue 2 baseline** — 9 dead files + 4 dead deps removed (amCharts device map KEPT), template filters converted to methods, annotated `vue2-baseline` (ff1c41c) and `vue2-frozen` tags, and a wired freeze guard (`check-vue2-freeze.cjs` + `.husky/pre-push --strict`).
-3. **Parity oracle on Vue 2** — Cypress pinned to 16.3.0 with `cypress.config.js` (`testIsolation:true`), all specs hardened to `data-cy` (zero banned framework-coupled selectors), plus the fail-on-`[Vue warn]` hook and Vue-2-construct grep gate scaffolded with demonstrable-fail selftests.
+1. **Riskiest unknowns resolved with evidence** — `01-SPIKES.md` carries evidence-backed GO verdicts for SPIKE-01 to SPIKE-05 plus the amCharts-under-Vite addendum, each dated (sections present at lines 7, 181, 235, 272, 343, 429). No spike code lives in the repo.
+2. **Clean, tagged, security-only Vue 2 baseline** — dead files and dependencies gone (re-run `dead-code-guard.cjs`: all ok), filters converted (re-run `filter-removal.cjs`: all ok), annotated `vue2-baseline` (ff1c41c) and `vue2-frozen` (e934084) tags both type `tag`, and the freeze guard passes strict and non-strict over the current drift.
+3. **Parity oracle on Vue 2** — Cypress pinned at 16.3.0 (`vue/package.json:74`), `cypress.config.js` has `testIsolation: true`, specs select through `data-cy`, and the warn / construct gates are wired with selftests.
 
 ### Observable Truths
 
 | # | Truth | Status | Evidence |
 |---|-------|--------|----------|
-| 1 | SPIKE-01..04 each have an evidence-backed go/no-go verdict; pins fed forward | ✓ VERIFIED | `01-SPIKES.md`: SPIKE-01 GO (bootstrap-vue-next 1.2.4, 11/11 Cypress green, 0 `[Vue warn]`), SPIKE-02 GO (Rollbar 4.2.1; token/jwt/api_key redacted, near-miss kept, negative control leaks), SPIKE-03 GO (pinia@4.1.0 + explicit @vue/devtools-api@8.2.1), SPIKE-04 GO (ESM-only, plugin-legacy rejected). Pin changes flagged for Phase 2. |
-| 2 | Operator signed off on deletes; CSP hosts confirmed; dead code gone; Visits + CheckinsTimeline remain; app builds & tests pass | ✓ VERIFIED | `01-SPIKES.md` SPIKE-05 "APPROVED (approve-core), 2026-12-01"; cloudfront/cdnjs host identities confirmed (Vue console uses neither). `dead-code-guard.cjs` green. `CheckinsTimeline.vue` and `Visits.vue` present. |
-| 3 | No `{{ x \| filter }}` syntax in `vue/src`; baseline tag exists pre-migration; `vue/` review-gated security-only | ✓ VERIFIED | `filter-removal.cjs` green (methods text-equivalent); zero pipe-filter / `filters:` blocks in src; `vue2-baseline` annotated tag = ff1c41c; freeze guard + `FREEZE.md` + pre-push hook. |
-| 4 | Cypress specs select via `data-cy` only; no banned selectors; identical specs can run on Vue 3 | ✓ VERIFIED | `cypress.config.js` (defineConfig, testIsolation:true, specPattern, expose booleans only); cypress 16.3.0 pinned; banned-selector grep over all specs = 0 hits; `data-cy` used across 14 specs; `confirmDialog.js` exposes confirm-ok/confirm-cancel/confirm-dialog hooks. |
-| 5 | Fail-on-`[Vue warn]` hook + Vue-2-construct grep gate wired and demonstrably fail on seeded violations | ✓ VERIFIED | `check-vue2-constructs.cjs --selftest` 20/20; `vue-warn-assert.js --selftest` 4/4; report-mode on src exits 0 (36 constructs, report-only on frozen tree); `_gate-selftest.spec.js` present; `vue-warn.js` imported from `e2e.js`. |
-| 6 | CLEAN-01: 9 dead files + 4 deps removed, amCharts kept, one atomic commit, guard chained | ✓ VERIFIED | All 9 files absent; animated-number-vue/apexcharts/vue-apexcharts/v-calendar absent from package.json + yarn.lock; @amcharts/amcharts4(+geodata) present; main.js clean; `dead-code-guard.cjs` chained into `test:unit` and green. |
-| 7 | CLEAN-03: annotated `vue2-frozen` tag + strict pre-push hook + non-strict test:unit chain + FREEZE.md | ✓ VERIFIED | `git cat-file -t vue2-frozen` = `tag`; `.husky/pre-push` executable, runs `--strict`; `check-vue2-freeze.cjs --selftest` 16/16; `FREEZE.md` (3434B) documents policy + trailers; `git diff --stat vue2-frozen..HEAD -- vue ':!vue/next'` empty. |
-| 8 | CLEAN-01 production proof recorded (served-bundle symbols, not digest) | ✓ VERIFIED | `01-SPIKES.md` "CLEAN-01 production deploy proof (01-12)": apexcharts/ApexCharts/vc-container/v-calendar=0, amcharts=24/worldLow=8/device-map=36/confirm-ok=6 on console.thinx.cloud, exit 0. |
-| 9 | Device map renders on live Dashboard + Device Detail after dead-code removal | ⚠️ HUMAN | Positive symbol proof passed; visual render requires operator confirmation (see Human Verification). |
+| 1 | SPIKE-01..04 each have an evidence-backed go/no-go verdict; pins fed forward | ✓ VERIFIED | `01-SPIKES.md` verdict sections: SPIKE-01 GO (bootstrap-vue-next 1.2.4, 11/11 Cypress, 0 `[Vue warn]`), SPIKE-02 GO (rollbar 4.2.1, redaction + negative control), SPIKE-03 GO (pinia 4.1.0 + explicit devtools-api 8.2.1), SPIKE-04 GO (ESM-only, plugin-legacy rejected). Later phases (2, 3) built on these pins and consumed them without reopening. |
+| 2 | Operator signed off on deletes; CSP hosts confirmed; dead code gone; Visits + CheckinsTimeline remain; app builds & tests pass | ✓ VERIFIED | SPIKE-05 "Operator decision" section present; `dead-code-guard.cjs` re-run green (9 files gone, 4 deps gone from package.json and yarn.lock, amCharts + d3-color pin kept, Visits/timeline/DeviceMap/deviceGeo live). |
+| 3 | No `{{ x \| filter }}` in `vue/src`; baseline tag exists pre-migration; `vue/` review-gated security-only | ✓ VERIFIED | `filter-removal.cjs` green (compiled render has no `_f` call, no `filters:` option, method text-equivalence); `vue2-baseline` is an annotated tag on ff1c41c; `.husky/pre-push` + `FREEZE.md` + guard in place. |
+| 4 | Cypress specs select via `data-cy` only; no framework-coupled selectors; identical specs can run on Vue 3 | ✓ VERIFIED | Cypress 16.3.0 pinned; `testIsolation: true` in `cypress.config.js`; grep for the plan-defined banned set (`.custom-control*`, `.nav-tabs/.nav-link/.tab-pane`, `.modal-footer/.modal-body`, `.btn-*`, `.dropdown-item`, `.b-*`, `__BV`) over `cypress/integration` and `cypress/support` returns only one code comment. Residual app-owned `#reset-email` / `.page-title` / `.widget-auth .title` in `auth-extras` / `support-smoke` are app-owned ids/classes, not framework-coupled, and outside the plan-defined banned set. |
+| 5 | Fail-on-`[Vue warn]` hook + Vue-2-construct grep gate wired and demonstrably fail on seeded violations | ✓ VERIFIED | `check-vue2-constructs.cjs --selftest` 26/26; `vue-warn-assert.js --selftest` 4/4; seed fixture run exits 2; enforce mode over `next/src` reports 0 constructs; gate also invoked in `.circleci/config.yml` (lines 150 and 322). |
+| 6 | CLEAN-01: 9 dead files + 4 deps removed, amCharts kept, guard chained | ✓ VERIFIED | Re-run of `dead-code-guard.cjs` (see truth 2); none of the SPIKE-05 delete-list paths exist on disk; `package.json` retains only `@amcharts/amcharts4` / `-geodata`, no apexcharts / v-calendar / animated-number; guard is chained in `test:unit`. |
+| 7 | CLEAN-03: annotated `vue2-frozen` tag + strict pre-push hook + non-strict test:unit chain + FREEZE.md | ✓ VERIFIED | Both tags are type `tag`. `check-vue2-freeze.cjs --strict` exit 0: "6 in-scope commit(s) since vue2-frozen, all trailered"; `--selftest` 16/16; non-strict chained at the end of `test:unit`. Drift is no longer empty (6 trailered commits above), which is the designed behavior of the guard, not a violation. |
+| 8 | CLEAN-01 production proof recorded (served-bundle symbols, not digest) | ✓ VERIFIED | `01-SPIKES.md` "CLEAN-01 production deploy proof (01-12)" retained from the prior verification (apexcharts/v-calendar absent, amcharts/worldLow/device-map present on console.thinx.cloud). Not re-fetched here; the post-phase `device-geo.cjs` guard (re-run green) independently shows DeviceMap uses bundled amCharts only. |
+| 9 | Device map renders on live Dashboard + Device Detail after dead-code removal | ✓ VERIFIED | Operator human check recorded PASS in `01-UAT.md` (status complete, 1 of 1 passed, 0 issues, 2026-12-03). The previous report's only open item. |
 
-**Score:** 9/9 must-have truths verified (0 behavior-unverified). Truth 9 is the one open human-confirmation item and does not reduce the automated score.
+**Score:** 9/9 truths verified (0 behavior-unverified).
 
 ### Required Artifacts
 
 | Artifact | Expected | Status | Details |
 |----------|----------|--------|---------|
-| `vue/scripts/check-vue2-freeze.cjs` | Freeze guard w/ --strict + --selftest | ✓ VERIFIED | 11KB; --selftest 16/16; reads `vue2-frozen..HEAD` trailers |
-| `vue/FREEZE.md` | Freeze policy + trailers + review checklist | ✓ VERIFIED | 3434B present |
-| `.husky/pre-push` | Strict freeze hook at repo root | ✓ VERIFIED | Executable; runs `node vue/scripts/check-vue2-freeze.cjs --strict`; vue/.husky not created |
-| `vue/tests/unit/dead-code-guard.cjs` | Permanent dead-code regression guard | ✓ VERIFIED | Green; asserts 9 gone, 4 deps gone, amCharts present, live files present |
-| `vue/tests/unit/filter-removal.cjs` | Filter→method equivalence guard | ✓ VERIFIED | Green; text-equivalence asserted |
-| `vue/src/utils/confirmDialog.js` | Shared confirm wrapper w/ data-cy hooks | ✓ VERIFIED | Exposes confirm-ok/confirm-cancel/confirm-dialog |
-| `vue/src/utils/confirmLeave.js` | Confirm-on-leave helper | ✓ VERIFIED | Present |
-| `vue/cypress.config.js` | Cypress 16 config, e2e block, expose gate | ✓ VERIFIED | testIsolation:true, specPattern, supportFile, boolean-only expose |
-| `vue/scripts/check-vue2-constructs.cjs` | Vue-2 construct grep gate + selftest | ✓ VERIFIED | --selftest 20/20; report-only on src |
-| `vue/cypress/support/vue-warn.js` + `vue-warn-assert.js` | fail-on-`[Vue warn]` hook + node selftest | ✓ VERIFIED | Imported from e2e.js; --selftest 4/4 |
-| `01-SPIKES.md` | SPIKE-01..05 verdicts + CLEAN-01 prod proof | ✓ VERIFIED | All sections present, dated, evidence-backed |
-| `01-BASELINE.md` | CI-image baseline + vue2-baseline target | ✓ VERIFIED | Present; vue2-baseline = ff1c41c |
+| `vue/scripts/check-vue2-freeze.cjs` | Freeze guard w/ --strict + --selftest | ✓ VERIFIED | strict exit 0, selftest 16/16 |
+| `vue/FREEZE.md` | Freeze policy + trailers | ✓ VERIFIED | present, listed in covered set |
+| `.husky/pre-push` | Strict freeze hook at repo root | ✓ VERIFIED | present; guard `--strict` passes |
+| `vue/tests/unit/dead-code-guard.cjs` | Dead-code regression guard | ✓ VERIFIED | green |
+| `vue/tests/unit/filter-removal.cjs` | Filter-to-method equivalence guard | ✓ VERIFIED | green |
+| `vue/src/utils/confirmDialog.js`, `confirmLeave.js` | Shared confirm helpers with data-cy hooks | ✓ VERIFIED | present, covered |
+| `vue/cypress.config.js` | Cypress 16 config | ✓ VERIFIED | `testIsolation: true`, e2e block |
+| `vue/scripts/check-vue2-constructs.cjs` | Construct gate + selftest | ✓ VERIFIED | selftest 26/26; fixture fails |
+| `vue/cypress/support/vue-warn.js` + `vue-warn-assert.js` | fail-on-`[Vue warn]` hook + selftest | ✓ VERIFIED | selftest 4/4 |
+| `01-SPIKES.md` | SPIKE-01..05 verdicts + CLEAN-01 prod proof | ✓ VERIFIED | all sections present |
+| `01-BASELINE.md` | CI-image baseline + vue2-baseline target | ✓ VERIFIED | present; tag resolves to ff1c41c |
 
 ### Key Link Verification
 
 | From | To | Via | Status |
 |------|----|----|--------|
 | `.husky/pre-push` | `check-vue2-freeze.cjs` | runs `--strict` | ✓ WIRED |
-| `vue/package.json` test:unit | `check-vue2-freeze.cjs` (non-strict) | chained in test:unit | ✓ WIRED |
-| `vue/package.json` test:unit | `dead-code-guard.cjs` / `filter-removal.cjs` / construct+warn selftests | chained in test:unit | ✓ WIRED |
-| `cypress/support/e2e.js` | `vue-warn.js` | `import "./vue-warn"` | ✓ WIRED |
-| `src/main.js` | removed dead registrations | VCalendar/VueApexCharts/apexchart/layoutMixin gone | ✓ WIRED |
-| `check-bundle-symbols.cjs --url` | `01-SPIKES.md` CLEAN-01 proof | post-deploy symbol report recorded | ✓ WIRED |
+| `vue/package.json` test:unit | `check-vue2-freeze.cjs` (non-strict) | last step of chain | ✓ WIRED |
+| `vue/package.json` test:unit | `dead-code-guard.cjs` / `filter-removal.cjs` / construct + warn selftests | chained | ✓ WIRED |
+| `cypress/support/e2e.js` | `vue-warn.js` | import | ✓ WIRED (unchanged since prior verification) |
+| `.circleci/config.yml` | `check-vue2-constructs.cjs` | invoked at lines 150, 322 | ✓ WIRED |
 
 ### Behavioral Spot-Checks
 
 | Behavior | Command | Result | Status |
 |----------|---------|--------|--------|
-| Freeze guard can fail on non-trailered commit | `node check-vue2-freeze.cjs --selftest` | 16 passed, 0 failed, exit 0 | ✓ PASS |
-| Construct gate fails on seeded fixture | `node check-vue2-constructs.cjs --selftest` | 20 passed, 0 failed | ✓ PASS |
-| Warn-assert throws on non-empty warnings | `node vue-warn-assert.js --selftest` | 4 passed, 0 failed | ✓ PASS |
-| Dead-code guard enforces removals + amCharts kept | `node dead-code-guard.cjs` | all ok, exit 0 | ✓ PASS |
-| Filter→method text equivalence | `node filter-removal.cjs` | all ok, exit 0 | ✓ PASS |
-| Full node-level unit suite | `yarn test:unit` | exit 0 (all guards + selftests green) | ✓ PASS |
-| Full Cypress 16 suite (105 tests) in CI image | (CI image, Node 24.22.3) | SUMMARY + deploy gate: 95 passing / 0 failing / 10 pending | ? SKIP (CI-image only; corroborated by production deploy gate) |
+| Full node-level unit suite | `yarn test:unit` (in `vue/`) | exit 0, "Done in 25.87s" | ✓ PASS |
+| Freeze guard strict | `node scripts/check-vue2-freeze.cjs --strict` | exit 0, 6 commits all trailered | ✓ PASS |
+| Freeze guard selftest | `--selftest` | 16 passed, 0 failed | ✓ PASS |
+| Construct gate selftest | `node scripts/check-vue2-constructs.cjs --selftest` | 26 passed, 0 failed | ✓ PASS |
+| Construct gate fails on seed fixture | run against `scripts/fixtures/vue2-constructs-seed.vue` | exit 2 | ✓ PASS |
+| Warn-assert selftest | `node cypress/support/vue-warn-assert.js --selftest` | 4 passed, 0 failed | ✓ PASS |
+| Dead-code guard / filter-removal | direct run | all ok | ✓ PASS |
+| Full Cypress 16 suite on Vue 2 | CI image only (host Node is v25.1.0, CI image is Node 24) | not re-run here; last recorded 95 passing / 0 failing / 10 pending at the 01-12 deploy gate | ? SKIP (CI-only; see note) |
 
-Note: the Cypress parity suite must run in the CI image (Node 24.22.3 / Electron) and cannot be re-run on this host (local Node 25). It was executed as the mandatory green gate before the 01-12 production deploy; that gate caught a real defect (the 01-11 freeze guard erroring on the `.git`-less CI copy), which is direct evidence the suite genuinely runs and can fail. The concrete `data-cy` deliverable (config, pin, selectors) is verified statically here.
+Note: the Cypress suite cannot be run on this host. The post-phase edits that touch Cypress-visible behavior (Devices Log/View relabel) deliberately leave the `row-log` / `row-detail` / `card-log` / `card-detail` data-cy hooks unchanged, and `device-list-parity.cjs` (run green in `test:unit`) covers the new labels. No post-phase change alters a selector the specs depend on, so no regression is expected; the suite runs in CI on every `thinx-staging` push.
 
 ### Requirements Coverage
 
 | Requirement | Source Plan | Status | Evidence |
 |-------------|-------------|--------|----------|
-| CLEAN-01 | 01-05, 01-12 | ✓ SATISFIED | Dead-code guard green; amCharts kept; production symbol proof recorded |
-| CLEAN-02 | 01-06 | ✓ SATISFIED | filter-removal guard green; zero pipe filters / filters: blocks in src |
-| CLEAN-03 | 01-01, 01-11, 01-12 | ✓ SATISFIED | vue2-baseline (ff1c41c) + vue2-frozen annotated tags; freeze guard + hook + FREEZE.md; empty drift |
-| SPIKE-01 | 01-04 | ✓ SATISFIED | GO verdict, 11/11 Cypress, components/directives present, 0 Vue warn |
-| SPIKE-02 | 01-04 | ✓ SATISFIED | GO verdict; redaction + negative-control-leaks proven; rollbar@4.2.1 chosen |
-| SPIKE-03 | 01-03 | ✓ SATISFIED | GO verdict; pinia@4.1.0 + explicit @vue/devtools-api@8.2.1 |
-| SPIKE-04 | 01-03 | ✓ SATISFIED | GO verdict; ESM-only, plugin-legacy rejected; envPrefix VUE_APP_ |
-| SPIKE-05 | 01-02 | ✓ SATISFIED | Operator APPROVED 2026-12-01; keep-list names amCharts; CSP hosts confirmed |
-| TEST-01 | 01-07/08/09/10/13 | ✓ SATISFIED | Cypress 16.3.0, testIsolation, data-cy only (0 banned selectors), warn+construct gates |
+| CLEAN-01 | 01-05, 01-12 | ✓ SATISFIED | dead-code-guard green; amCharts kept; production symbol proof recorded; live render confirmed in 01-UAT.md |
+| CLEAN-02 | 01-06 | ✓ SATISFIED | filter-removal green; no filter syntax or `filters:` blocks in `vue/src` |
+| CLEAN-03 | 01-01, 01-11, 01-12 | ✓ SATISFIED | annotated `vue2-baseline` and `vue2-frozen` tags, freeze guard strict green, hook, FREEZE.md; all drift trailered |
+| SPIKE-01 | 01-04 | ✓ SATISFIED | GO verdict, 11/11 Cypress |
+| SPIKE-02 | 01-04 | ✓ SATISFIED | GO verdict; rollbar 4.2.1; negative control leaks |
+| SPIKE-03 | 01-03 | ✓ SATISFIED | GO verdict; pinia 4.1.0 + devtools-api 8.2.1 |
+| SPIKE-04 | 01-03 | ✓ SATISFIED | GO verdict; ESM-only |
+| SPIKE-05 | 01-02 | ✓ SATISFIED | Operator decision recorded; keep-list names amCharts |
+| TEST-01 | 01-07/08/09/10/13 | ✓ SATISFIED | Cypress 16.3.0, `testIsolation`, data-cy selectors, warn + construct gates |
 
-All 9 declared phase requirement IDs are accounted for and satisfied. REQUIREMENTS.md traceability lists CLEAN-01/02, SPIKE-01..05 and TEST-01 as Complete and CLEAN-03 as Pending; CLEAN-03 is now fully delivered in the codebase (freeze guard, tags, hook, FREEZE.md) and should be flipped to Complete. **CLEAN-02 disposition:** owned by Phase 1 (plan 01-06), verified green here — not orphaned, not covered by a later gate.
+All 9 declared phase requirement IDs are accounted for in REQUIREMENTS.md. Its traceability table lists all nine as Complete (CLEAN-03 now flipped, closing the earlier note). No requirement mapped to Phase 1 is orphaned.
 
 ### Anti-Patterns Found
 
 | File | Line | Pattern | Severity | Impact |
 |------|------|---------|----------|--------|
-| (none) | — | No TBD/FIXME/XXX debt markers in the phase's new guard/util/hook files | ℹ️ Info | Completion is auditable |
-
-The Vue-2 construct gate reports 36 constructs in `src` in report-only mode (e.g. `beforeDestroy` in DeviceMap/BuildLogDialog/ImpersonationBanner/DeviceDetail, `@dismissed` on Rsakeys/Transformers). This is BY DESIGN — the gate is report-only on the frozen Vue 2 tree and enforce-only on `next/src`; these are not defects.
+| (none) | — | No TBD/FIXME/XXX debt markers found in the phase's guard/gate files by the earlier scan; the post-phase edits are small and carry no new markers in the reviewed diffs | ℹ️ Info | Completion is auditable |
 
 ### Info / Notable
 
-- **`vue2-frozen` tag was force-moved once (operator-authorized).** Per 01-12 SUMMARY, the original frozen commit's freeze guard exited 2 in the `.git`-less CI image; the guard was fixed (warn+exit 0 non-strict) and `vue2-frozen` was re-pointed onto the green commit `e934084`, force-updated on origin. The 01-11 prohibition says never to move the tag, but the move was operator-authorized, happened within Phase 1 before any later phase consumed the boundary, the tag remains annotated, and `vue2-frozen..HEAD` drift is empty. The prohibition's intent (a stable boundary later phases measure against) holds. Recorded as Info, not a blocker.
+- **`vue2-frozen` was force-moved once** to `e934084` during 01-12 (operator-authorized, before any later phase consumed it). Unchanged from the prior report; the tag is annotated and drift is measured against it.
+- **Freeze drift is now non-empty** (6 in-scope commits). The prior report asserted empty drift at the time of the phase close. That was a point-in-time observation; the guard's contract is "all drift is trailered", and it passes strict.
+- The previous report body said `human_needed` while its frontmatter said `passed`. That inconsistency is resolved: the one human item passed, so `passed` is now correct.
 
 ### Human Verification Required
 
-#### 1. Device map renders on live Dashboard + Device Detail
-
-**Test:** On `https://console.thinx.cloud` (cleaned, frozen Vue 2 build, console `e934084`), open the Dashboard and a Device Detail page.
-**Expected:** The amCharts device map renders on both, exactly as before CLEAN-01 — no blank panel, console error, or layout break.
-**Why human:** A live amCharts map's visual render cannot be asserted programmatically. The automated served-bundle symbol proof (amcharts/worldLow/device-map PRESENT; apexcharts/v-calendar ABSENT) already passed — it proves the symbols ship, not that the map draws.
+None. The one outstanding item from the prior report (live amCharts device map render) is closed as PASS in `01-UAT.md`.
 
 ### Gaps Summary
 
-No gaps. Every must-have truth, artifact and key link is verified in the codebase, all 9 requirement IDs are satisfied, and all node-level guards and gate selftests pass (exit 0). The single outstanding item is the operator's visual confirmation that the live device map renders on Dashboard and Device Detail — a genuine human check, not an automated failure. Per the ordered status tree, a non-empty human-verification section makes the phase status `human_needed`, not `passed`.
+No gaps. All 9 truths verified, all 9 requirement IDs satisfied, all node-level guards and selftests green on the current tree, and the covered-input fingerprint is regenerated from the CLI over the unchanged covered set.
 
 ---
 
-_Verified: 2026-12-02_
+_Verified: 2026-12-11_
 _Verifier: Claude (gsd-verifier)_
