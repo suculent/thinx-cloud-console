@@ -5,16 +5,16 @@ milestone_name: Vue 3.5 Migration
 current_phase: 04
 current_phase_name: Pinia Stores & Ported Logic Tests
 status: executing
-stopped_at: Phase 3 complete, ready to plan Phase 4
-last_updated: "2026-12-11T14:43:43.847Z"
+stopped_at: Completed 04-01-PLAN.md
+last_updated: "2026-12-11T16:04:15.384Z"
 last_activity: 2026-12-10
 last_activity_desc: Phase 3 complete, transitioned to Phase 4
-state_head: 740eee8843230d5c461accb020c2c021c1e78baa
+state_head: 1a7801dd4a70481d95dd2d1db998cae594a2774c
 progress:
   total_phases: 8
   completed_phases: 3
   total_plans: 32
-  completed_plans: 26
+  completed_plans: 27
   percent: 38
 ---
 
@@ -67,6 +67,7 @@ Progress: [████░░░░░░] 38%
 | Phase 01 P09 | 25min | 3 tasks | 8 files |
 | Phase 01 P10 | 40min | 3 tasks | 14 files |
 | Phase 01 P13 | 25min | 2 tasks | 10 files |
+| Phase 04 P01 | 12min | 2 tasks | 8 files |
 
 ## Milestones
 
@@ -102,6 +103,7 @@ Full log in PROJECT.md Key Decisions. Recent decisions affecting v2.0:
 - [Phase 01]: 01-10: warn gate ships enforcing (FAIL_ON_VUE_WARN unset enforces); suite total pinned at 104 tests / 0 failing / 10 skipped
 - [Phase 01]: 01-10: construct gate default next/src enforces, explicit --root is report-only unless --enforce
 - [Phase 01]: 01-13: Enviros delete confirm covered by one new test inside enviros.spec.js (suite now 105/95/10); Apikeys/Channels have no spec and Repositories has no delete confirm, none invented
+- [Phase 04]: 04-01: vitest@5.1.2 approved and pinned; local installs need --ignore-engines (Node 25.1); apikeys row shaping stays inlined (no shared helper)
 
 ### Pending Todos
 
@@ -138,9 +140,9 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-10
-Stopped at: Phase 3 complete, ready to plan Phase 4
-Resume file: .planning/SESSION-HANDOFF-2026-12-10.md (full handoff; resume at Phase 4 via /gsd-autonomous)
+Last session: 2026-12-11T16:04:15.053Z
+Stopped at: Completed 04-01-PLAN.md
+Resume file: None
 
 Phase 01 state:
 - All 13 plans complete. Production deploy live and proven (console e934084, image …5a8c3504; served-bundle symbol proof passed).
