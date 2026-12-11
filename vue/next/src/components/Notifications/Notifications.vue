@@ -53,8 +53,9 @@ import { useBuildlogStore } from '@/stores/buildlog.js';
 import { buildStatusVariant, hasBuildLog } from '@/utils/buildLog.js';
 
 // Mechanical Vue 2 -> Vue 3 port of vue/src/components/Notifications/Notifications.vue (D3-10):
-// Vuex mapGetters/mapActions become Pinia mapState/mapActions kept in methods (Pattern 2, so
-// this.getBuildLog() still returns the items value), Vue.set() becomes plain assignment. The
+// the store getters and actions come from Pinia mapState/mapActions kept in methods (Pattern 2, so
+// this.getBuildLog() still returns the items value), and direct assignment replaces the former
+// reactive-set call. The
 // dropdown body shows "Loading..." then up to 10 recent builds (slice(0, 10)) or the muted
 // "No recent builds." line, and a row-click opens BuildLogDialog (the first real AppModal consumer).
 export default {
