@@ -26,6 +26,30 @@ Out of scope: History/Account/Transformers/Dashboard views (Phase 6), parity swe
 These are fixed by the ROADMAP Phase 5 Notes and the operator's 2026-12-11 scope decision.
 They are not open questions — the planner must honor them, not re-litigate them.
 
+<decisions>
+## Implementation Decisions
+
+### Scope & approach
+- **D-01:** Strict parity only — only the 4 permitted deltas (Bootstrap 5 visuals, toast look, Chart.js 4 rendering, dayjs wording); no opportunistic redesign.
+- **D-02:** Options API, mechanical port; `mapGetters`/`mapActions` inside `methods:`; keep plain `<table>` (no `BTable`).
+
+### Behavior parity
+- **D-04:** 5b specifics — `require.context`→`import.meta.glob`, `moment`→`dayjs` relativeTime (same buckets), one-time key modals appear exactly once with no duplicate ids, destructive-bulk confirm + selection prune, confirm-on-leave with "Keep editing" focused.
+- **D-05:** Devices actions Build/Log/View/Revoke (order row-build/log/detail/revoke; no card Revoke), bulk Revoke/Transfer/Push-Config (no bulk Build), platform-pill filter (not category), no device-count column, "Deploy Keys" title.
+
+### Dependencies & oracle
+- **D-06:** DeviceMap ported now with amCharts 4 (dayjs@1.11.23, amcharts4@4.10.40, amcharts4-geodata@4.1.32, d3-color@3.1.0) behind a blocking-human legitimacy checkpoint; never remove amcharts; 73 ioticons copied byte-identical.
+- **D-07:** Oracle & CI scope — add new Vue 3 Cypress specs for the oracle-less invariants (plus API Keys / Mesh Channels) and extend the `oracle_vue_next` CI command; exclude `build-log-search.spec.js` (Phase 6).
+
+### Claude's Discretion
+File/component naming within `vue/next/src/pages`, helper decomposition, the plan/wave breakdown, and test granularity within the parity-oracle requirement.
+
+Sub-slice ordering (formerly D-03) — 5a (five CRUD pages + shared `List`/`IconButton`/`PlatformBullet`) precedes 5b (Devices, Device Detail, BuildLogDialog wiring, DeviceMap). This is a phase-decomposition note realized by the wave dependency graph (5a plans precede 5b via `depends_on`), not a per-plan implementation requirement — so it is organizational, at Claude's discretion, not a tracked decision.
+
+</decisions>
+
+## Decision detail (rationale)
+
 ### D-01 — Strict parity only (operator decision 2026-12-11)
 Reproduce Vue 2 behavior exactly. The ONLY permitted non-parity changes are those forced by the
 stack swap: Bootstrap 5 visual deltas, toast look, Chart.js 4 rendering, and dayjs wording. No
