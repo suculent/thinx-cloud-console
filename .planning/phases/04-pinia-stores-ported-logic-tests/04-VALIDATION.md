@@ -3,9 +3,9 @@ phase: "04"
 slug: "pinia-stores-ported-logic-tests"
 # status lifecycle: draft (seeded by plan-phase) → validated (set by validate-phase §6)
 # audit-milestone §5.5 distinguishes NOT-VALIDATED (draft) from PARTIAL (validated + nyquist_compliant: false) (#2117)
-status: draft
-nyquist_compliant: false
-wave_0_complete: false
+status: validated
+nyquist_compliant: true
+wave_0_complete: true
 created: "2026-12-11"
 ---
 
@@ -57,7 +57,8 @@ Dual-suite CI constraint: the frozen Vue 2 `vue/tests/unit/*.cjs` suite must sta
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
-| *(seeded by validate-phase)* | | | | | | | | | ⬜ pending |
+| 04-01..06 | 01-06 | 1-3 | STATE-01, STATE-02, TEST-02 | V1-V10 | network error throws, refused keeps list, fail-closed admin guard, write protocols | logic (vitest, real api.js over stubbed fetch) | `cd vue/next && npx vitest run` | yes (11 specs in tests/logic) | ✅ green (173 tests / 12 files) |
+| 04-06 | 06 | 3 | STATE-01 | V11 | 14 store ids, no vuex import, no mutations key, factory state | structure gate (+ seeded-red selftest) | `cd vue/next && node tests/unit/stores-contract.mjs && node tests/unit/stores-contract.mjs --selftest` | yes | ✅ green |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -65,10 +66,10 @@ Dual-suite CI constraint: the frozen Vue 2 `vue/tests/unit/*.cjs` suite must sta
 
 ## Wave 0 Requirements
 
-- [ ] `yarn add -D vitest@5.1.2 --exact --ignore-scripts` in `vue/next` (gated by `checkpoint:human-verify` per the Phase 3 package-verification pattern; add vitest to `pins.cjs` PINNED map; fallback 5.1.1)
-- [ ] `test.include: ['tests/logic/**/*.spec.js']` added to `vue/next/vite.config.js`
-- [ ] `vitest run` appended to the `test:unit` script
-- [ ] `vue/next/tests/unit/stores-contract.mjs` — the new `vuex`-import / structure gate (NOT in frozen `vue/scripts`)
+- [x] `yarn add -D vitest@5.1.2 --exact --ignore-scripts` in `vue/next` (gated by `checkpoint:human-verify` per the Phase 3 package-verification pattern; add vitest to `pins.cjs` PINNED map; fallback 5.1.1)
+- [x] `test.include: ['tests/logic/**/*.spec.js']` added to `vue/next/vite.config.js`
+- [x] `vitest run` appended to the `test:unit` script
+- [x] `vue/next/tests/unit/stores-contract.mjs` — the new `vuex`-import / structure gate (NOT in frozen `vue/scripts`)
 
 ---
 
@@ -84,11 +85,11 @@ Dual-suite CI constraint: the frozen Vue 2 `vue/tests/unit/*.cjs` suite must sta
 
 ## Validation Sign-Off
 
-- [ ] All tasks have `<automated>` verify or Wave 0 dependencies
-- [ ] Sampling continuity: no 3 consecutive tasks without automated verify
-- [ ] Wave 0 covers all MISSING references
-- [ ] No watch-mode flags (`vitest run`, never bare `vitest`)
-- [ ] Feedback latency < 15s
-- [ ] `nyquist_compliant: true` set in frontmatter
+- [x] All tasks have `<automated>` verify or Wave 0 dependencies
+- [x] Sampling continuity: no 3 consecutive tasks without automated verify
+- [x] Wave 0 covers all MISSING references
+- [x] No watch-mode flags (`vitest run`, never bare `vitest`)
+- [x] Feedback latency < 15s
+- [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending
+**Approval:** validated 2026-12-11 (no gaps found; no tests added; mutation sanity per SUMMARYs for V1, V2, V6, V7, V8, V10)
