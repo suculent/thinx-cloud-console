@@ -5,11 +5,12 @@
 //   - every dependencies/devDependencies spec is an exact x.y.z (no range, tag or URL)
 //   - the ten D-01 names carry the D-01 versions
 //   - the seven Phase-3 names carry their research pins (03-RESEARCH.md "New in Phase 3")
+//   - vitest carries its Phase-4 pin (04-RESEARCH.md "Package Legitimacy Audit", T-04-SC)
 //   - glyphicons-halflings and vue-jwt-decode are absent (D3-13, F9; both SUS no-repository)
 //   - @vitejs/plugin-legacy is absent (ESM only; its inline scripts violate the prod CSP)
 //   - "type" is "module" and engines.node is ">=22.13"
 //   - no prepare / postinstall script (a prepare script runs on every yarn install)
-//   - yarn.lock resolves each of the seventeen to exactly its pin
+//   - yarn.lock resolves each of the eighteen to exactly its pin
 //
 // Node built-ins only. Exit 0 on a full pass, 1 on the first failure.
 
@@ -43,8 +44,13 @@ const P3 = {
   '@cypress/grep': '7.0.0',
 };
 
+// Phase 4 (04-01, T-04-SC): the logic-spec runner, behind the blocking legitimacy checkpoint.
+const P4 = {
+  vitest: '5.1.2',
+};
+
 // Every pin that must resolve exactly in package.json and yarn.lock.
-const PINNED = Object.assign({}, D01, P3);
+const PINNED = Object.assign({}, D01, P3, P4);
 
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 const lock = fs.readFileSync(path.join(ROOT, 'yarn.lock'), 'utf8');
@@ -76,6 +82,12 @@ check('the ten D-01 names are declared at the D-01 versions', () => {
 check('the seven Phase-3 names are declared at their research pins', () => {
   Object.keys(P3).forEach((name) => {
     assert.strictEqual(specs[name], P3[name], `${name}: expected ${P3[name]}, found ${specs[name]}`);
+  });
+});
+
+check('vitest is declared at its Phase-4 pin', () => {
+  Object.keys(P4).forEach((name) => {
+    assert.strictEqual(specs[name], P4[name], `${name}: expected ${P4[name]}, found ${specs[name]}`);
   });
 });
 
@@ -123,7 +135,7 @@ function lockBlocks(text) {
   return blocks;
 }
 
-check('yarn.lock resolves each of the seventeen to exactly its pin', () => {
+check('yarn.lock resolves each of the eighteen to exactly its pin', () => {
   const blocks = lockBlocks(lock);
   Object.keys(PINNED).forEach((name) => {
     const spec = `${name}@${PINNED[name]}`;

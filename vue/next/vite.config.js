@@ -43,6 +43,11 @@ export default defineConfig({
       },
     },
   },
+  // Vitest reads this file. Without the include it would sweep cypress/integration/*.spec.js
+  // (Cypress specs, not Vitest specs) and fail; only the logic specs run here (04-RESEARCH Pitfall 1).
+  test: {
+    include: ['tests/logic/**/*.spec.js'],
+  },
   build: {
     assetsInlineLimit: 0,
     sourcemap: false,
