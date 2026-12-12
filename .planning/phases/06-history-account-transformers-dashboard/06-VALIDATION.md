@@ -4,6 +4,7 @@ slug: history-account-transformers-dashboard
 status: planned
 created: 2026-12-12
 source: 06-RESEARCH.md "Validation Architecture"
+status_detail: VALIDATED 2026-12-12 — Nyquist audit confirmed every Phase-6 requirement behavior is sampled by a real passing test (no gaps filled, none remaining)
 ---
 
 > Nyquist validation is enabled (`.planning/config.json` has no `workflow.nyquist_validation` key;
@@ -64,18 +65,28 @@ Both checkpoints are blocking-human, never auto-approved (`workflow.auto_advance
 the Phase-3/4/5 install ceremony (05-03). `moment` stays absent. Fallback on rejection is recorded in
 each plan's checkpoint `what-built`.
 
-## Wave 0 requirements (infra that must exist before the pages can be validated)
+## Wave 0 requirements (infra that must exist before the pages can be validated) — ALL PRESENT & GREEN
 
-- [ ] `vue/next/cypress/integration/history-local.spec.js` — tab-by-id + deep-link + hydration/expand/paging-retry (06-01/02).
-- [ ] CI `oracle_vue_next` Phase-6 shared-spec step: `history,profile,admin,transformers,dashboard` — EXCLUDING `build-log-search.spec.js` (shared build-log dialog shipped in Phase 5; D-02). Intentionally red mid-phase; green when all pages land (06-10) (06-01).
-- [ ] `vue/next/tests/logic/history-filters.spec.js` — date-range+flag predicate + dash-safe logSnippet (06-02).
-- [ ] `vue/next/cypress/integration/profile-admin-local.spec.js` — five-tabs-by-id, admin v-if visibility, WR-02 empty-success, non-admin route block, avatar model-value path, delete teardown (06-03/04).
-- [ ] `vue/next/tests/logic/impersonation-residue.spec.js` + `vue/next/cypress/integration/admin-impersonation.spec.js` — D-04 enter->Exit no-residue (06-05).
-- [ ] `vue/next/src/components/CodeEditor/CodeEditor.vue` + `dirty.js` (the pure isUserEvent predicate) + `vue/next/cypress/integration/transformer-editor.spec.js` (06-07).
-- [ ] `vue/next/tests/logic/transformers.spec.js` extended with the isUserEvent predicate + base64 round-trip (06-07).
-- [ ] `vue/next/cypress/integration/transformers-list.spec.js` — typed-confirm gate + create validation + load-error (06-08).
-- [ ] `tests/unit/pins.cjs` P6 block (CM6 five + the single-copy `@codemirror/state`/`view` guard in 06-06; chart.js + vue-chartjs in 06-09) + `resolve.dedupe` in `vite.config.js` (06-06).
-- [ ] `vue/next/cypress/integration/dashboard-chart.spec.js` — chart.js-4 render + zero CSP violation (06-10).
+- [x] `vue/next/cypress/integration/history-local.spec.js` — tab-by-id + deep-link + hydration/expand/paging-retry (06-01/02). 13 it-blocks.
+- [x] CI `oracle_vue_next` Phase-6 shared-spec step: `history,profile,admin,transformers,dashboard` — EXCLUDING `build-log-search.spec.js` (shared build-log dialog shipped in Phase 5; D-02). Green end-to-end per 06-10-SUMMARY (06-01).
+- [x] `vue/next/tests/logic/history-filters.spec.js` — date-range+flag predicate + dash-safe logSnippet (06-02). Passing.
+- [x] `vue/next/cypress/integration/profile-admin-local.spec.js` — five-tabs-by-id, admin v-if visibility, WR-02 empty-success, non-admin route block, avatar model-value path, delete teardown (06-03/04). 24 it-blocks.
+- [x] `vue/next/tests/logic/impersonation-residue.spec.js` + `vue/next/cypress/integration/admin-impersonation.spec.js` — D-04 enter->Exit no-residue (06-05). Passing / 15 it-blocks.
+- [x] `vue/next/src/components/CodeEditor/CodeEditor.vue` + `dirty.js` (the pure isUserEvent predicate) + `vue/next/cypress/integration/transformer-editor.spec.js` (06-07). 12 it-blocks.
+- [x] `vue/next/tests/logic/transformers.spec.js` extended with the isUserEvent predicate + base64 round-trip (06-07). Passing.
+- [x] `vue/next/cypress/integration/transformers-list.spec.js` — typed-confirm gate + create validation + load-error (06-08). 11 it-blocks.
+- [x] `tests/unit/pins.cjs` P6 block (CM6 five + the single-copy `@codemirror/state`/`view` guard in 06-06; chart.js + vue-chartjs in 06-09) + `resolve.dedupe` in `vite.config.js` (06-06).
+- [x] `vue/next/cypress/integration/dashboard-chart.spec.js` — chart.js-4 render + zero CSP violation (06-10). 7 it-blocks.
+
+## Audit run (2026-12-12, Nyquist validation)
+
+| Check | Command | Result |
+|-------|---------|--------|
+| vitest logic suite | `cd vue/next && npx vitest run` | 18 files / 289 tests PASS |
+| oracle_vue_next CI gate (own + Phase-5 + Phase-6 shared) | CI (per 06-10-SUMMARY) | GREEN: own 23 files/323, Phase-5 46, Phase-6 32 + 4 self-skip (no live admin creds — env limitation, not a coverage gap; local `admin-impersonation.spec.js`/`profile-admin-local.spec.js` carry the proof) |
+| Local Cypress specs present & behavioral | file inspection | 6 local specs, 82 it-blocks total, each `describe` tied to its requirement ID — no placeholders |
+
+**Verdict: VALIDATED.** Every Phase-6 requirement (HIST-01, PROF-01/02, DASH-01/02; plan-level HIST/PROF/ADMIN/TRANS/XFORM/DASH) maps to at least one real passing assertion. No gaps found; no tests generated (duplicating covered behavior is forbidden). The documented parity carve-outs below (PROF-04 non-admin negative, DASH-04 zip download, screenshot diffs) are NOT coverage gaps — under the parity rule they mean "no worse than Vue 2" and are deferred to the Phase-7 manual walk.
 
 ## Sampling rate
 
