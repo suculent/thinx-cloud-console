@@ -42,6 +42,7 @@
             <td class="actions-cell">
               <IconButton :icon="isShown(item) ? 'fa fa-eye-slash' : 'fa fa-eye'" :label="isShown(item) ? 'Hide key' : 'Show key'" :aria-expanded="String(isShown(item))" :aria-controls="'key-text-' + item.id" :disabled="!hasPubkey(item)" data-cy="key-show" @click="toggleKey(item)" />
               <IconButton icon="fa fa-copy" label="Copy key" :disabled="!hasPubkey(item)" data-cy="key-copy" @click="copyToClipboard(item.pubkey)" />
+              <IconButton :ref="'rename-' + item.id" icon="fa fa-pencil" label="Rename" data-cy="key-rename" @click="openRename(item)" />
             </td>
           </tr>
           <tr v-if="isShown(item)" class="key-detail-row">
@@ -53,6 +54,39 @@
         </tbody>
       </table>
     </div>
+
+    <!-- Created-key result modal: the one-time public-key reveal (D-04). lazy + unmount-lazy (AppModal
+         defaults) remove the body, and with it the textarea, from the DOM on close; @dismissed then
+         drops the value. The value is bound with :model-value, a :value binding would stay blank. -->
+    <AppModal id="rsakey-result-modal" data-cy="rsakey-result-modal" :title="'Deploy key — ' + shownName" ok-only ok-title="Close" ok-variant="default" @dismissed="discardKey">
+      <p>Add this public key to your Git repository's deploy keys.</p>
+      <b-form-group label="Public key" label-for="shown-deploy-key">
+        <b-form-textarea id="shown-deploy-key" readonly :model-value="createdPubkey" rows="5" class="key-result-text" data-cy="result-pubkey" />
+        <b-button variant="default" size="sm" data-cy="result-copy" @click="copyToClipboard(createdPubkey)"><i class="fa fa-copy" aria-hidden="true"></i><span class="key-toolbar__text">Copy key</span></b-button>
+      </b-form-group>
+    </AppModal>
+
+    <AppModal id="rsakey-rename-modal" title="Rename deploy key" @shown="onRenameShown" @hide="onRenameHide" @hidden="onRenameHidden">
+      <b-form id="rsakey-rename-form" @submit.prevent="saveRename">
+        <label for="rename-key-name">Key name</label>
+        <b-form-input
+          id="rename-key-name"
+          ref="renameInput"
+          v-model="renameName"
+          maxlength="120"
+          :disabled="renaming"
+          :aria-invalid="String(!!renameReason)"
+          aria-describedby="rename-key-name-feedback rename-key-name-help"
+          data-cy="rename-key-input"
+        />
+        <p id="rename-key-name-feedback" class="key-name-feedback" aria-live="polite" data-cy="rename-key-feedback">{{ renameFeedback }}</p>
+        <p id="rename-key-name-help" class="key-name-help">Up to 120 characters. The key itself does not change.</p>
+      </b-form>
+      <template #footer>
+        <b-button variant="default" :disabled="renaming" data-cy="rename-key-cancel" @click="closeRename">Keep current name</b-button>
+        <b-button variant="success" type="submit" form="rsakey-rename-form" :disabled="renaming || !!renameReason" data-cy="rename-key-save">{{ renaming ? 'Saving…' : 'Save name' }}</b-button>
+      </template>
+    </AppModal>
   </div>
 </template>
 
@@ -60,19 +94,23 @@
 import { mapState, mapActions } from 'pinia';
 import IconButton from '@/components/IconButton/IconButton.vue';
 import AppAlert from '@/ui/AppAlert.vue';
-import { copied } from '@/ui/notify.js';
+import AppModal from '@/ui/AppModal.vue';
+import { showModal, hideModal } from '@/ui/modal.js';
+import { copied, notify } from '@/ui/notify.js';
 import { useRsakeysStore } from '@/stores/rsakeys.js';
-import { validateKeyName, keyNameMessage } from '@/utils/keyNames.js';
+import { validateKeyName, keyNameMessage, isReservedKeyName } from '@/utils/keyNames.js';
 
 // MGMT-03, ported at strict parity from vue/src/pages/Rsakeys/Rsakeys.vue (D-01, D-02). The page
 // keeps a plain <table>, one <tbody class="key-group"> per key, never a List/BTable (D-02).
 // Phase 40 D-03: OpenBao unavailable or key generation switched off. The fixed sentence only; the
 // code and any OpenBao detail are never shown.
+// 45-REVIEW IN-03: the key is gone, so "Try again" would never succeed.
+const GONE_ONE = 'This deploy key no longer exists. The list has been refreshed.';
 const KEY_SERVICE_UNAVAILABLE = "Deploy keys can't be created right now, try again later.";
 
 export default {
   name: 'Rsakeys',
-  components: { IconButton, AppAlert },
+  components: { IconButton, AppAlert, AppModal },
   data() {
     return {
       items: [],
@@ -82,7 +120,15 @@ export default {
       error: null,
       keyName: '',
       createServerReason: null,
+      createdPubkey: '',
+      shownName: '',
       shownIds: [],
+      renameTarget: null,
+      renameName: '',
+      renaming: false,
+      renameServerReason: null,
+      renameError: null,
+      renameFocusId: null,
     };
   },
   computed: {
@@ -97,14 +143,33 @@ export default {
       const reason = this.createServerReason || this.createClientReason;
       return reason ? keyNameMessage(reason) : '';
     },
+    // Rename dialog (UI-K07..UI-K09): the client check runs as the user types; a server
+    // invalid_key_name reason or the request error replaces it until the name changes. The key's own
+    // default comment thinx-<timestamp> is refused as `reserved` (IN-02).
+    renameClientReason() {
+      const check = validateKeyName(this.renameName);
+      if (!check.ok) return check.reason;
+      const target = this.renameTarget;
+      return target && isReservedKeyName(this.renameName, target.filename) ? 'reserved' : null;
+    },
+    renameReason() { return this.renameServerReason || this.renameClientReason; },
+    renameFeedback() {
+      if (this.renameError) return this.renameError;
+      if (this.renameReason) return keyNameMessage(this.renameReason);
+      return '';
+    },
   },
   watch: {
     keyName() { this.createServerReason = null; },
+    renameName() {
+      this.renameServerReason = null;
+      this.renameError = null;
+    },
   },
   created() { this.loadData(); },
   methods: {
     ...mapState(useRsakeysStore, { getItems: 'getItems' }),
-    ...mapActions(useRsakeysStore, ['fetchItems', 'createItem']),
+    ...mapActions(useRsakeysStore, ['fetchItems', 'createItem', 'renameItem']),
     // The client check runs first; the server stays the authority, so its invalid_key_name
     // reason is shown under the form and the typed name is kept (KEY-04, D-07).
     async create() {
@@ -116,6 +181,8 @@ export default {
       try {
         const result = await this.createItem(this.keyName.trim());
         if (result && result.success) {
+          const key = result.response;
+          if (key && key.pubkey) this.showKey(key);
           this.keyName = '';
           await this.loadData();
           return;
@@ -135,10 +202,114 @@ export default {
         this.creating = false;
       }
     },
+    // The created-key result modal only; row keys open inline (UI-K06). The value lives in component
+    // state alone and is dropped when the dialog closes.
+    showKey(item) {
+      this.shownName = item.name;
+      this.createdPubkey = item.pubkey;
+      showModal('rsakey-result-modal');
+    },
+    discardKey() {
+      this.createdPubkey = '';
+      this.shownName = '';
+    },
     isShown(item) { return this.shownIds.includes(item.id); },
     // Several keys may be open at once; ids are kept in an array.
     toggleKey(item) {
       this.shownIds = this.isShown(item) ? this.shownIds.filter((id) => id !== item.id) : this.shownIds.concat(item.id);
+    },
+    // Rename (KEY-04, D-10): prefilled with the displayed name; feedback from an earlier dialog is
+    // cleared.
+    openRename(item) {
+      this.renameTarget = item;
+      this.renameName = typeof item.name === 'string' ? item.name : '';
+      this.renameServerReason = null;
+      this.renameError = null;
+      showModal('rsakey-rename-modal');
+    },
+    closeRename() {
+      hideModal('rsakey-rename-modal');
+    },
+    // The text input behind the ref (BFormInput exposes its element, not select()).
+    renameField() {
+      const input = this.$refs.renameInput;
+      const el = input && (input.element || input.$el);
+      if (!el) return null;
+      return el.tagName === 'INPUT' ? el : el.querySelector('input');
+    },
+    onRenameShown() {
+      const el = this.renameField();
+      if (el) {
+        el.focus();
+        el.select();
+      }
+    },
+    // Esc, the backdrop and the header close are ignored while the request runs (UI-K08).
+    onRenameHide(evt) {
+      if (this.renaming) evt.preventDefault();
+    },
+    // UI-REVIEW fix 3: once the dialog has closed, focus goes back to the renamed row's Rename
+    // button. Reloads keep the table rendered (loadData), so the row is still there.
+    onRenameHidden() {
+      const id = this.renameFocusId;
+      this.renameFocusId = null;
+      if (id === null) return;
+      const refs = this.$refs['rename-' + id];
+      const button = Array.isArray(refs) ? refs[0] : refs;
+      const el = button && button.$el && typeof button.$el.querySelector === 'function' ? button.$el.querySelector('button') : null;
+      if (el && typeof el.focus === 'function') el.focus();
+    },
+    // UI-K08: the trimmed name is checked on the client first and an unchanged one closes the dialog
+    // without a request. Otherwise one PATCH; the server stays the authority, so its
+    // invalid_key_name reason is always shown.
+    async saveRename() {
+      if (this.renaming || !this.renameTarget) return;
+      if (this.renameReason) return; // the feedback line names the problem, client or server
+      const item = this.renameTarget;
+      const name = this.renameName.trim();
+      if (name === item.name) { hideModal('rsakey-rename-modal'); return; }
+      this.renaming = true;
+      this.renameServerReason = null;
+      this.renameError = null;
+      let result = null;
+      try {
+        result = await this.renameItem({ filename: item.filename, name });
+      } catch (e) {
+        result = null;
+      }
+      this.renaming = false;
+      if (result && result.success) {
+        this.renameFocusId = item.id; // onRenameHidden returns focus to this row's Rename button
+        hideModal('rsakey-rename-modal');
+        notify('Deploy key renamed', { type: 'success', duration: 2000 });
+        await this.loadData();
+        return;
+      }
+      if (result && result.response === 'invalid_key_name') {
+        this.renameServerReason = typeof result.reason === 'string' && result.reason ? result.reason : 'unknown';
+        this.$nextTick(() => {
+          const el = this.renameField();
+          if (el) el.focus();
+        });
+        return;
+      }
+      // IN-03: final answers. The key was deleted elsewhere, or its stored public key cannot be
+      // rewritten; retrying never helps, so the list is reloaded and the copy says why.
+      if (result && result.response === 'key_not_found') {
+        hideModal('rsakey-rename-modal');
+        await this.reloadGone(GONE_ONE);
+        return;
+      }
+      if (result && result.response === 'rename_failed') {
+        this.renameError = 'This deploy key cannot be renamed.';
+        await this.loadData();
+        return;
+      }
+      this.renameError = 'Could not rename the deploy key. Try again.';
+    },
+    async reloadGone(message) {
+      await this.loadData();
+      if (!this.loadFailed) this.error = message;
     },
     hasPubkey(item) { return typeof item.pubkey === 'string' && item.pubkey.length > 0; },
     fingerprintText(value) { return typeof value === 'string' && value ? value : '—'; },

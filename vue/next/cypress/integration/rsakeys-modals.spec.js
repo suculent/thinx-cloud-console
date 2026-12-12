@@ -81,6 +81,241 @@ describe('Deploy Keys (Vue 3)', function() {
 
   });
 
+  // D-04: the public key a generate returns is shown exactly once, in the result dialog, and never
+  // survives it. The keys are synthetic fixtures.
+  describe('the one-time public-key dialog', function() {
+
+    const PUBKEYS = ['ssh-rsa FIXTURE-GENERATED-0001 cypress@example.test', 'ssh-rsa FIXTURE-GENERATED-0002 cypress@example.test'];
+    const modalCount = () => cy.document().then((doc) => doc.querySelectorAll('#rsakey-result-modal').length);
+
+    // The first PUT hands out PUBKEYS[0], the second PUBKEYS[1]; every PUT is recorded for the body check.
+    function stubCreates() {
+      let created = 0;
+      cy.intercept({ method: 'PUT', pathname: RSAKEY }, (req) => {
+        const pubkey = PUBKEYS[created++];
+        req.reply({ statusCode: 200, body: { success: true, response: { name: (typeof req.body === 'string' ? JSON.parse(req.body) : req.body).name, pubkey, filename: `fixture-key-new-${created}` } } });
+      }).as('createKey');
+    }
+
+    function generate(name) {
+      cy.get('#deploy-key-name').type(name);
+      cy.contains('button', 'Generate Deploy Key').click();
+    }
+
+    beforeEach(function() {
+      stubCreates();
+      cy.visitAppRoute('/app/rsakeys', { session: true });
+      cy.wait('@getRsakeys');
+      cy.get('[data-cy=deploy-key-row]').should('have.length', 2);
+    });
+
+    it('Should show the generated public key once in a readonly textarea and reload the list (MGMT-03)', function() {
+      generate('Build Key');
+
+      cy.wait('@createKey').its('request.body').should('deep.equal', { name: 'Build Key' });
+      cy.wait('@getRsakeys');
+      cy.get('#rsakey-result-modal').should('be.visible').and('contain', 'Deploy key — Build Key').and('contain', "Add this public key to your Git repository's deploy keys.");
+      // The value is bound with :model-value; a :value binding would leave this blank.
+      cy.get('#shown-deploy-key').should('have.value', PUBKEYS[0]).and('have.attr', 'readonly');
+      cy.get('#shown-deploy-key').should('have.length', 1);
+      cy.get('@unstubbed.all').should('have.length', 0);
+    });
+
+    it('Should open no dialog when the generate response carries no public key (MGMT-03)', function() {
+      cy.intercept({ method: 'PUT', pathname: RSAKEY }, ok({ name: 'No Key', filename: 'fixture-key-nopub' })).as('createKeyNoPub');
+      generate('No Key');
+      cy.wait('@createKeyNoPub');
+      cy.wait('@getRsakeys');
+      cy.get('#deploy-key-name').should('have.value', '');
+      cy.get('#rsakey-result-modal').should('not.exist');
+    });
+
+    it('Should leave exactly one result dialog and one textarea in the DOM after generating twice (MGMT-03)', function() {
+      generate('First Key');
+      cy.get('#shown-deploy-key').should('have.value', PUBKEYS[0]);
+      modalCount().should('equal', 1);
+      cy.contains('#rsakey-result-modal button', 'Close').click();
+      cy.get('#rsakey-result-modal').should('not.exist');
+
+      cy.get('#deploy-key-name').should('have.value', '');
+      generate('Second Key');
+      cy.wait('@createKey');
+      cy.get('#shown-deploy-key').should('have.value', PUBKEYS[1]);
+      cy.get('#shown-deploy-key').should('have.length', 1);
+      modalCount().should('equal', 1);
+      cy.document().then((doc) => {
+        // Only the second key is in the page: the first one did not outlive its dialog.
+        expect(doc.body.innerHTML).to.contain('FIXTURE-GENERATED-0002').and.not.contain('FIXTURE-GENERATED-0001');
+      });
+      cy.get('@createKey.all').should('have.length', 2);
+      cy.get('@unstubbed.all').should('have.length', 0);
+    });
+
+    it('Should copy the key with the 2 second toast and never put it in the toast (MGMT-03)', function() {
+      cy.window().then((win) => {
+        cy.stub(win.navigator.clipboard, 'writeText').as('writeText').resolves();
+      });
+      generate('Build Key');
+      cy.get('#shown-deploy-key').should('have.value', PUBKEYS[0]);
+
+      cy.get('[data-cy=result-copy]').click();
+      cy.get('@writeText').should('have.been.calledOnceWithExactly', PUBKEYS[0]);
+      cy.get('.toast.show').should('have.length', 1).and('contain.text', 'Copied to clipboard');
+      cy.get('.toast').should('not.contain.text', 'FIXTURE-GENERATED');
+      cy.get('.toast', { timeout: 6000 }).should('not.exist');
+    });
+
+    it('Should drop the generated key from the DOM and from storage when the dialog closes (T-05-09)', function() {
+      generate('Build Key');
+      cy.get('#shown-deploy-key').should('have.value', PUBKEYS[0]);
+      cy.get('#rsakey-result-modal .btn-close').click();
+
+      cy.get('#rsakey-result-modal').should('not.exist');
+      cy.get('#shown-deploy-key').should('not.exist');
+      cy.document().then((doc) => {
+        expect(doc.body.innerHTML).not.to.contain('FIXTURE-GENERATED');
+      });
+      cy.window().then((win) => {
+        expect(JSON.stringify(win.localStorage)).not.to.contain('FIXTURE-GENERATED');
+        expect(JSON.stringify(win.sessionStorage)).not.to.contain('FIXTURE-GENERATED');
+      });
+    });
+
+    it('Should keep the typed name and name the reason when the server refuses it (MGMT-03)', function() {
+      cy.intercept({ method: 'PUT', pathname: RSAKEY }, { statusCode: 400, body: { success: false, response: 'invalid_key_name', reason: 'bidi' } }).as('createKeyRefused');
+      generate('Build Key');
+      cy.wait('@createKeyRefused');
+      cy.get('[data-cy=create-key-feedback]').should('contain', 'hidden direction-override character');
+      cy.get('#deploy-key-name').should('have.value', 'Build Key');
+      cy.contains('button', 'Generate Deploy Key').should('be.disabled');
+      cy.get('#rsakey-result-modal').should('not.exist');
+      // Editing the name clears the server reason.
+      cy.get('#deploy-key-name').type('2');
+      cy.contains('button', 'Generate Deploy Key').should('be.enabled');
+    });
+
+    it('Should show the fixed unavailable sentence and no dialog when key generation is off (MGMT-03)', function() {
+      cy.intercept({ method: 'PUT', pathname: RSAKEY }, { statusCode: 503, body: { success: false, response: 'key_service_unavailable' } }).as('createKeyOff');
+      generate('Build Key');
+      cy.wait('@createKeyOff');
+      cy.get('[data-cy=keys-error]').should('contain', "Deploy keys can't be created right now, try again later.");
+      cy.get('#rsakey-result-modal').should('not.exist');
+    });
+
+  });
+
+  describe('the rename dialog', function() {
+
+    const rowRename = (name) => cy.contains('[data-cy=deploy-key-row]', name).find('[data-cy=key-rename]');
+
+    beforeEach(function() {
+      cy.visitAppRoute('/app/rsakeys', { session: true });
+      cy.wait('@getRsakeys');
+      cy.get('[data-cy=deploy-key-row]').should('have.length', 2);
+    });
+
+    it('Should focus and select the prefilled name when the dialog is shown (MGMT-03)', function() {
+      rowRename('Firmware repo key').click();
+      cy.get('#rsakey-rename-modal').should('be.visible');
+      cy.get('[data-cy=rename-key-input]').should('have.value', 'Firmware repo key').and('be.focused');
+      cy.get('[data-cy=rename-key-input]').then(($input) => {
+        expect($input[0].selectionStart).to.equal(0);
+        expect($input[0].selectionEnd).to.equal('Firmware repo key'.length);
+      });
+    });
+
+    it('Should rename, toast, reload and return focus to the row Rename button (MGMT-03)', function() {
+      cy.intercept({ method: 'GET', pathname: RSAKEY }, { fixture: 'api/rsakeys-after-rename.json' }).as('getRsakeysAfterRename');
+      rowRename('Firmware repo key').click();
+      cy.get('[data-cy=rename-key-input]').should('be.focused').clear();
+      cy.get('[data-cy=rename-key-input]').type('Renamed key');
+      cy.get('[data-cy=rename-key-save]').click();
+
+      cy.wait('@renameRsakey').its('request.body').should('deep.equal', { filename: 'fixture-key-one', name: 'Renamed key' });
+      cy.wait('@getRsakeysAfterRename');
+      cy.get('#rsakey-rename-modal').should('not.exist');
+      cy.get('.toast.show').should('contain.text', 'Deploy key renamed');
+      cy.contains('[data-cy=deploy-key-row]', 'Renamed key').find('[data-cy=key-rename] button, button[data-cy=key-rename]').first().should('be.focused');
+      cy.get('@renameRsakey.all').should('have.length', 1);
+    });
+
+    it('Should close without a request when the name is unchanged (MGMT-03)', function() {
+      rowRename('Firmware repo key').click();
+      cy.get('[data-cy=rename-key-input]').should('be.focused');
+      cy.get('[data-cy=rename-key-save]').click();
+      cy.get('#rsakey-rename-modal').should('not.exist');
+      cy.get('@renameRsakey.all').should('have.length', 0);
+    });
+
+    it('Should keep the dialog open and refocus the input on an invalid_key_name answer (MGMT-03)', function() {
+      cy.intercept({ method: 'PATCH', pathname: RSAKEY }, { statusCode: 400, body: { success: false, response: 'invalid_key_name', reason: 'control_chars' } }).as('renameRefused');
+      rowRename('Firmware repo key').click();
+      cy.get('[data-cy=rename-key-input]').should('be.focused').clear();
+      cy.get('[data-cy=rename-key-input]').type('Other name');
+      cy.get('[data-cy=rename-key-save]').click();
+
+      cy.wait('@renameRefused');
+      cy.get('#rsakey-rename-modal').should('be.visible');
+      cy.get('[data-cy=rename-key-feedback]').should('contain', 'control character');
+      cy.get('[data-cy=rename-key-input]').should('be.focused').and('have.value', 'Other name');
+      cy.get('[data-cy=rename-key-save]').should('be.disabled');
+    });
+
+    it('Should close, reload and say the key is gone on key_not_found (MGMT-03)', function() {
+      cy.intercept({ method: 'PATCH', pathname: RSAKEY }, { statusCode: 404, body: { success: false, response: 'key_not_found' } }).as('renameGone');
+      rowRename('Firmware repo key').click();
+      cy.get('[data-cy=rename-key-input]').should('be.focused').clear();
+      cy.get('[data-cy=rename-key-input]').type('Other name');
+      cy.get('[data-cy=rename-key-save]').click();
+
+      cy.wait('@renameGone');
+      cy.get('#rsakey-rename-modal').should('not.exist');
+      cy.get('[data-cy=keys-error]').should('contain', 'This deploy key no longer exists. The list has been refreshed.');
+    });
+
+    it('Should show the final rename_failed copy and keep the dialog open (MGMT-03)', function() {
+      cy.intercept({ method: 'PATCH', pathname: RSAKEY }, { statusCode: 500, body: { success: false, response: 'rename_failed' } }).as('renameBroken');
+      rowRename('Firmware repo key').click();
+      cy.get('[data-cy=rename-key-input]').should('be.focused').clear();
+      cy.get('[data-cy=rename-key-input]').type('Other name');
+      cy.get('[data-cy=rename-key-save]').click();
+
+      cy.wait('@renameBroken');
+      cy.get('#rsakey-rename-modal').should('be.visible');
+      cy.get('[data-cy=rename-key-feedback]').should('contain', 'This deploy key cannot be renamed.');
+    });
+
+    it('Should ignore Esc and the header close while the request runs (MGMT-03)', function() {
+      cy.intercept({ method: 'PATCH', pathname: RSAKEY }, (req) => {
+        req.reply({ delay: 1500, statusCode: 200, body: { success: true, response: 'key_renamed' } });
+      }).as('renameSlow');
+      rowRename('Firmware repo key').click();
+      cy.get('[data-cy=rename-key-input]').should('be.focused').clear();
+      cy.get('[data-cy=rename-key-input]').type('Slow name');
+      cy.get('[data-cy=rename-key-save]').click();
+
+      cy.get('[data-cy=rename-key-save]').should('contain', 'Saving…');
+      cy.get('[data-cy=rename-key-input]').should('be.disabled');
+      cy.get('body').type('{esc}', { force: true });
+      cy.get('#rsakey-rename-modal .btn-close').click();
+      cy.get('#rsakey-rename-modal').should('be.visible');
+      cy.wait('@renameSlow');
+      cy.get('#rsakey-rename-modal').should('not.exist');
+      cy.get('@renameSlow.all').should('have.length', 1);
+    });
+
+    it('Should leave the list alone when the rename is cancelled with Keep current name (MGMT-03)', function() {
+      rowRename('Firmware repo key').click();
+      cy.get('[data-cy=rename-key-input]').should('be.focused').clear();
+      cy.get('[data-cy=rename-key-input]').type('Unsaved name');
+      cy.get('[data-cy=rename-key-cancel]').click();
+      cy.get('#rsakey-rename-modal').should('not.exist');
+      cy.get('@renameRsakey.all').should('have.length', 0);
+      cy.get('[data-cy=deploy-key-row]').first().should('contain', 'Firmware repo key');
+    });
+
+  });
+
   describe('the empty and failed states', function() {
 
     it('Should show the empty state when no key exists (MGMT-03)', function() {
