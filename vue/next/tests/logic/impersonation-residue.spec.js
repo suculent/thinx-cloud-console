@@ -10,6 +10,8 @@ import { freshPinia } from './helpers/pinia.js';
 import { useAuthStore } from '../../src/stores/auth.js';
 import { useProfileStore } from '../../src/stores/profile.js';
 import { useAdminStore } from '../../src/stores/admin.js';
+import { useAuditlogStore } from '../../src/stores/auditlog.js';
+import { useBuildlogStore } from '../../src/stores/buildlog.js';
 
 vi.mock('../../src/ui/confirm.js', () => ({ confirm: vi.fn() }));
 
@@ -82,7 +84,17 @@ function bootAdmin(api) {
   profile.saveProfile(structuredClone(ADMIN_PROFILE));
   // The admin's loaded user directory, as AdminUsers leaves it in the admin store.
   useAdminStore().users = [{ ...VICTIM_ROW, email: 'directory@example.test' }, { owner: 'admin-owner-0', username: 'admin-user', admin: true }];
+  // The admin's cached recent activity, as History/the Header leave it in the log stores (WR-01).
+  seedAdminActivity();
   return { auth, profile };
+}
+
+const ADMIN_AUDIT_ROW = { date: '2026-12-01T10:00:00.000Z', message: 'admin-audit-secret' };
+const ADMIN_BUILD_ROW = { id: 'b-admin', build_id: 'b-admin', name: 'admin-build-secret', status: 'OK', date: '2026-12-01T10:05:00.000Z' };
+
+function seedAdminActivity() {
+  useAuditlogStore().items = [{ ...ADMIN_AUDIT_ROW }];
+  useBuildlogStore().items = [{ ...ADMIN_BUILD_ROW }];
 }
 
 // Every string the stores and the client hold, flattened, so a leaked token cannot hide in a
@@ -189,6 +201,62 @@ describe('impersonation ENTER flow (D-04)', () => {
     expect(auth.accessToken).toBe(ADMIN_TOKEN);
     expect(profile.profile).toEqual(ADMIN_PROFILE);
     expect(router.push).not.toHaveBeenCalled();
+  });
+});
+
+describe('impersonation resets the cached audit/build stores (WR-01, T-06-08)', () => {
+  it('ENTER drops the admin audit and build rows so the impersonated Dashboard cannot show them', async () => {
+    const api = makeApi();
+    bootAdmin(api);
+    // Precondition: the admin really holds rows before the swap.
+    expect(useAuditlogStore().items).toHaveLength(1);
+    expect(useBuildlogStore().items).toHaveLength(1);
+    confirm.mockResolvedValue(true);
+    await pageContext({ push: vi.fn() }).confirmImpersonate(VICTIM_ROW);
+    expect(useAuditlogStore().items).toEqual([]);
+    expect(useBuildlogStore().items).toEqual([]);
+    const held = JSON.stringify([useAuditlogStore().$state, useBuildlogStore().$state]);
+    expect(held).not.toContain('admin-audit-secret');
+    expect(held).not.toContain('admin-build-secret');
+  });
+
+  it('ENTER keeps the admin rows when the identity swap never happens (no token, refused, declined)', async () => {
+    const cases = [
+      [{ impersonation: { success: true, response: {} } }, true],
+      [{ impersonation: { success: false, response: 'forbidden' } }, true],
+      [{}, false],
+    ];
+    for (const [opts, confirmed] of cases) {
+      const api = makeApi(opts);
+      bootAdmin(api);
+      confirm.mockResolvedValue(confirmed);
+      await pageContext({ push: vi.fn() }).confirmImpersonate(VICTIM_ROW);
+      expect(useAuditlogStore().items).toEqual([ADMIN_AUDIT_ROW]);
+      expect(useBuildlogStore().items).toEqual([ADMIN_BUILD_ROW]);
+    }
+  });
+
+  it('EXIT drops the impersonated user rows (and the directory) again, on the single guarded exit', async () => {
+    const api = makeApi();
+    bootAdmin(api);
+    confirm.mockResolvedValue(true);
+    await pageContext({ push: vi.fn() }).confirmImpersonate(VICTIM_ROW);
+    // While impersonating, the impersonated user's own activity is loaded (e.g. by the History page).
+    useAuditlogStore().items = [{ date: '2026-12-02T10:00:00.000Z', message: 'victim-audit-secret' }];
+    useBuildlogStore().items = [{ id: 'b-victim', name: 'victim-build-secret' }];
+    useAdminStore().users = [{ owner: 'late-directory-owner' }];
+
+    const router = { push: vi.fn() };
+    const banner = bannerContext(router);
+    await Promise.all([banner.exit(), banner.exit()]);
+
+    expect(useAuditlogStore().items).toEqual([]);
+    expect(useBuildlogStore().items).toEqual([]);
+    expect(useAdminStore().users).toEqual([]);
+    const held = JSON.stringify([useAuditlogStore().$state, useBuildlogStore().$state, useAdminStore().$state]);
+    expect(held).not.toContain('victim-audit-secret');
+    expect(held).not.toContain('victim-build-secret');
+    expect(router.push).toHaveBeenCalledTimes(1);
   });
 });
 

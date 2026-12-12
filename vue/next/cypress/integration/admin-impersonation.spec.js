@@ -323,6 +323,40 @@ describe('AdminUsers pagination, revoke and impersonate (Vue 3)', function() {
       cy.hash().should('eq', '#/login');
     });
 
+    it('Should not show the admin\'s cached audit and build rows on the impersonated dashboard (WR-01)', function() {
+      boot();
+      // The admin visits History, which loads their audit and build rows into the cached log stores.
+      // The Dashboard reads those stores without refetching, so ENTER has to drop them.
+      cy.intercept({ method: 'GET', pathname: `${API}/logs/audit` }, { success: true, response: [{ date: '2026-12-01T10:00:00.000Z', message: 'ADMIN-AUDIT-SECRET' }] }).as('adminAudit');
+      cy.intercept({ method: 'GET', pathname: `${API}/logs/build` }, { success: true, response: [{ _id: 'b-admin', build_id: 'b-admin', udid: 'udid-admin', name: 'ADMIN-BUILD-SECRET', state: 'completed', last_update: '2026-12-01T10:05:00.000Z' }] }).as('adminBuild');
+      cy.window().then((win) => { win.location.hash = '#/app/history'; });
+      cy.wait('@adminAudit');
+      cy.wait('@adminBuild');
+      cy.window().should((win) => {
+        expect(JSON.stringify(pinia(win).auditlog.items), 'admin audit rows cached').to.contain('ADMIN-AUDIT-SECRET');
+        expect(JSON.stringify(pinia(win).buildlog.items), 'admin build rows cached').to.contain('ADMIN-BUILD-SECRET');
+      });
+      // Back to the users page. The impersonated Dashboard refetches the first log pages, but those
+      // loaders KEEP the previous rows when a fetch fails, so the failing replies below are exactly
+      // the case where only the ENTER reset stands between the admin's rows and the new identity.
+      cy.intercept({ method: 'GET', pathname: `${API}/logs/audit` }, { statusCode: 500, body: { success: false, response: 'down' } }).as('victimAudit');
+      cy.intercept({ method: 'GET', pathname: `${API}/logs/build` }, { statusCode: 500, body: { success: false, response: 'down' } }).as('victimBuild');
+      cy.window().then((win) => { win.location.hash = '#/app/admin/users'; });
+      cy.get('[data-cy=user-row]').should('have.length', 3);
+      enter();
+      cy.wait('@victimAudit');
+      cy.wait('@victimBuild');
+      cy.get('[data-cy=recent-audit]').should('be.visible').and('not.contain.text', 'ADMIN-AUDIT-SECRET');
+      cy.get('[data-cy=recent-builds]').should('be.visible').and('not.contain.text', 'ADMIN-BUILD-SECRET');
+      cy.get('[data-cy=recent-audit]').should('contain.text', 'No audit events yet.');
+      cy.get('[data-cy=recent-builds]').should('contain.text', 'No builds yet.');
+      cy.window().should((win) => {
+        const held = JSON.stringify([pinia(win).auditlog, pinia(win).buildlog]);
+        expect(held).to.not.contain('ADMIN-AUDIT-SECRET');
+        expect(held).to.not.contain('ADMIN-BUILD-SECRET');
+      });
+    });
+
     it('Should restore the ADMIN identity from the cookie after Exit, with no impersonated state', function() {
       boot();
       enter();

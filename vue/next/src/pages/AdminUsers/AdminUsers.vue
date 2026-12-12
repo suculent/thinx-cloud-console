@@ -56,6 +56,8 @@ import { confirm } from '@/ui/confirm.js';
 import { useAdminStore } from '@/stores/admin.js';
 import { useAuthStore } from '@/stores/auth.js';
 import { useProfileStore } from '@/stores/profile.js';
+import { useAuditlogStore } from '@/stores/auditlog.js';
+import { useBuildlogStore } from '@/stores/buildlog.js';
 
 // Options API; the store getter and actions are mapped inside methods:, as in History. Client-side
 // pagination (pageSize 20), session revoke and impersonation at strict parity with the Vue 2 page.
@@ -146,6 +148,11 @@ export default {
       // The admin's user directory (every account's username, email and owner id) is the admin's
       // alone: drop it so it cannot sit in memory through the impersonated session or past the Exit.
       useAdminStore().$patch({ users: [] });
+      // WR-01 / T-06-08: the Dashboard reads the cached audit and build stores without refetching, so
+      // the admin's own recent rows would show as the impersonated user's. Reset (not refetch): a
+      // fresh identity that has not visited History shows empty recent-audit/builds anyway (parity).
+      useAuditlogStore().$reset();
+      useBuildlogStore().$reset();
       try {
         await this.fetchProfile();
       } catch (_e) {

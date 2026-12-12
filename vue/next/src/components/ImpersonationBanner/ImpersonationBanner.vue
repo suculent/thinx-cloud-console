@@ -10,6 +10,9 @@ import { mapActions } from 'pinia';
 import { decode } from '@/lib/jwt.js';
 import { useAuthStore } from '@/stores/auth.js';
 import { useProfileStore } from '@/stores/profile.js';
+import { useAdminStore } from '@/stores/admin.js';
+import { useAuditlogStore } from '@/stores/auditlog.js';
+import { useBuildlogStore } from '@/stores/buildlog.js';
 
 // Mechanical Vue 2 -> Vue 3 port of vue/src/components/ImpersonationBanner/ImpersonationBanner.vue
 // (D3-06, SC3), replacing the 03-08 render-nothing stub. vue-jwt-decode becomes the Vue-3
@@ -81,6 +84,11 @@ export default {
       // Login's reset does not run: drop the impersonated profile here so the admin guard and the
       // Sidebar fetch the admin's instead of deciding from it (48.1-REVIEW WR-01).
       this.saveProfile({});
+      // WR-01 / T-06-08: symmetric to the enter reset. The impersonated user's cached recent audit and
+      // build rows (and any directory) must not show on the returning admin's next Dashboard view.
+      useAdminStore().$patch({ users: [] });
+      useAuditlogStore().$reset();
+      useBuildlogStore().$reset();
       this.$router.push('/login');
     },
   },
