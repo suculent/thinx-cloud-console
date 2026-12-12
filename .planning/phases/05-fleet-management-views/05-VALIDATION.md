@@ -1,10 +1,23 @@
 ---
 phase: 05-fleet-management-views
 slug: fleet-management-views
-status: draft
+status: validated
 created: 2026-12-11
+validated: 2026-12-12
+validator: gsd-nyquist-auditor
 source: 05-RESEARCH.md "Validation Architecture"
 ---
+
+> **Nyquist verdict (2026-12-12): VALIDATED.** Every Phase-5 requirement maps to passing,
+> discriminating coverage (Cypress oracle specs — own + shared — gated by `oracle_vue_next`, plus
+> the vitest logic specs). One genuine in-scope gap was found and closed: the pure `deviceGeo.js`
+> helpers (DEV-01 map pins, DEV-02 Network RSSI + map host) were exercised only indirectly as a pin
+> feeder, so the legacy-0/0 and out-of-range rejection, the `formatRssi` fallback, the amCharts
+> escaping and the `pinBounds` zoom box were never pinned directly. Added `tests/logic/device-geo.spec.js`
+> (23 tests, green; mutation-sanity: dropping the 0/0 guard turns 3 red). Full vitest suite:
+> **16 files / 242 tests green** (was 15 / 219). The known-accepted CI reds (7 shared cases targeting
+> Phase-6 pages still on PagePlaceholder; `build-log-search.spec.js`; API Keys / Mesh Channels having
+> no frozen oracle by design) are out of Phase-5 scope and are NOT gaps.
 
 # Phase 05 — Validation Architecture (Fleet Management Views)
 
@@ -49,8 +62,8 @@ source: 05-RESEARCH.md "Validation Architecture"
 | MGMT-03 | deploy keys, one-time pubkey, rename, delete | Cypress (shared+new) | `--spec 'cypress/integration/rsakeys-modals.spec.js,../cypress/integration/rsakeys.spec.js'` | 05-06 |
 | MGMT-04 | enviros CRUD, value-never-shown | Cypress (shared+new) | `--spec 'cypress/integration/enviros-edit.spec.js,../cypress/integration/enviros.spec.js'` | 05-07 |
 | MGMT-05 | channels CRUD | Cypress (new) | `--spec 'cypress/integration/channels.spec.js'` | 05-01 |
-| DEV-01 | devices list + bulk | Cypress (shared+new) | `--spec 'cypress/integration/devices-parity.spec.js,../cypress/integration/devices.spec.js'` | 05-09 |
-| DEV-02 | device detail | Cypress (shared+new) + Vitest `time.spec.js` | `--spec '...device-detail.spec.js,...deep-link.spec.js,...device-map.spec.js,cypress/integration/device-detail-leave.spec.js'` | 05-10 |
+| DEV-01 | devices list + bulk | Cypress (shared+new) + Vitest `device-geo.spec.js` (map pins) | `--spec 'cypress/integration/devices-parity.spec.js,../cypress/integration/devices.spec.js'`; `npx vitest run tests/logic/device-geo.spec.js` | 05-09 |
+| DEV-02 | device detail | Cypress (shared+new) + Vitest `time.spec.js`, `device-geo.spec.js` | `--spec '...device-detail.spec.js,...deep-link.spec.js,...device-map.spec.js,cypress/integration/device-detail-leave.spec.js'`; `npx vitest run tests/logic/device-geo.spec.js` | 05-10 |
 | DEV-03 | build-log dialog from pages | Cypress (new) | cases in `devices-parity.spec.js` + `device-detail-leave.spec.js` | 05-09, 05-10 |
 | UNREG-01 | mixed-case guard | Vitest | `npx vitest run tests/logic/admin-guard.spec.js` | 05-02 |
 
@@ -63,6 +76,7 @@ source: 05-RESEARCH.md "Validation Architecture"
 - [ ] `tests/logic/time.spec.js` (`fromNow` ISO/null/undefined/''/0/garbage) (05-03).
 - [ ] 73 `b_medium_*.png` ioticons copied byte-identical + `utils/deviceSymbols.js` via `import.meta.glob` (05-03).
 - [ ] The new per-page local specs: `apikeys`, `repositories-create`, `rsakeys-modals`, `enviros-edit`, `devices-parity`, `device-detail-leave` (05-04..05-10).
+- [x] `tests/logic/device-geo.spec.js` — direct unit coverage of the pure `deviceGeo.js` helpers backing DEV-01/DEV-02 (added by Nyquist validation 2026-12-12; the device-map/device-detail oracles use them only as a pin feeder). 23 tests; mutation-sanity verified.
 
 ## Sampling rate
 
