@@ -56,8 +56,8 @@ const routes = [
         children: [
           // Absolute: vue-router 4 resolves a relative redirect against the CURRENT route.
           { path: '', redirect: '/app/history/audit' },
-          { path: 'audit', name: 'HistoryAudit', component: PagePlaceholder },
-          { path: 'builds', name: 'HistoryBuilds', component: PagePlaceholder },
+          { path: 'audit', name: 'HistoryAudit', component: () => import('@/pages/History/History.vue') },
+          { path: 'builds', name: 'HistoryBuilds', component: () => import('@/pages/History/History.vue') },
         ],
       },
       { path: 'rsakeys', name: 'Deploy Keys', component: () => import('@/pages/Rsakeys/Rsakeys.vue') },
