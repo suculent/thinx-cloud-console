@@ -22,6 +22,7 @@
         <span class="visually-hidden" role="status" data-cy="action-build-status">{{ buildPending ? 'Requesting build…' : '' }}</span>
         <b-button variant="danger" class="me-2 mb-2" @click="revokeDevice"><i class="fa fa-trash me-1" aria-hidden="true" /> Revoke Device</b-button>
         <b-button variant="warning" data-cy="action-transfer" class="me-2 mb-2" @click="openTransfer"><i class="fa fa-exchange me-1" aria-hidden="true" /> Transfer Device</b-button>
+        <b-button variant="secondary" data-cy="action-environment" class="me-2 mb-2" :disabled="envLoading" @click="openEnvironmentEditor"><i class="fa fa-sliders me-1" aria-hidden="true" /> Environment</b-button>
       </b-card>
 
       <b-row>
@@ -185,9 +186,119 @@
               <span v-else data-cy="linked-repository-url">{{ linkedRepository.url }}</span>
             </p>
           </b-card>
+
+          <b-card title="Environment Variables" class="mb-3" data-cy="card-enviros">
+            <div v-if="!envEditing">
+              <div v-if="device.environment && Object.keys(device.environment).length">
+                <table class="table table-sm table-borderless mb-2">
+                  <tbody>
+                    <tr v-for="(val, key) in device.environment" :key="key">
+                      <td class="text-muted" style="width:200px">{{ key }}</td>
+                      <td><code>{{ val }}</code></td>
+                    </tr>
+                  </tbody>
+                </table>
+                <p class="text-muted small">ssid and pass are masked here; Edit loads the stored values.</p>
+              </div>
+              <p v-else class="text-muted">No environment variables.</p>
+              <b-button variant="secondary" size="sm" data-cy="env-edit" :disabled="envLoading" @click="editEnvironment">
+                {{ envLoading ? 'Loading…' : 'Edit' }}
+              </b-button>
+            </div>
+
+            <div v-else>
+              <b-form-textarea
+                v-model="envDraft"
+                data-cy="env-draft"
+                rows="10"
+                spellcheck="false"
+                class="font-monospace mb-2"
+                aria-label="Device environment as JSON" />
+              <p v-if="envError" class="text-danger small" data-cy="env-error">{{ envError }}</p>
+              <p v-else-if="envConfirmClear" class="text-warning small" data-cy="env-confirm-clear">This empties the environment — {{ envLoadedCount }} variable(s) will be removed. Click again to confirm.</p>
+              <p v-else class="text-muted small">A JSON object of scalar values, for example <code>{ "ssid": "my-network", "interval": 300 }</code>.</p>
+              <b-button variant="primary" size="sm" class="me-2" data-cy="env-save" :disabled="!!envError" @click="saveEnvironment">{{ envConfirmClear ? 'Confirm clear' : 'Save' }}</b-button>
+              <b-button variant="secondary" size="sm" data-cy="env-cancel" @click="cancelEnvironmentEdit">Cancel</b-button>
+            </div>
+          </b-card>
+
+          <!-- UI-T15/UI-T16: the note says when the ticks differ from the stored assignment; the
+               save result is reported inside this card, not in the page alerts. -->
+          <b-card class="mb-3" data-cy="card-transformers">
+            <div class="transformer-card-head">
+              <h4 class="card-title">Transformer Assignment</h4>
+              <span class="unsaved-note" role="status" data-cy="transformers-dirty">{{ transformersDirty ? 'Unsaved changes' : '' }}</span>
+            </div>
+            <b-form-group label="Assigned transformers">
+              <AppCheckboxGroup
+                v-if="assignmentOptions.length"
+                v-model="editForm.transformers"
+                :options="assignmentOptions"
+                :disabled="transformersSaving"
+                stacked
+                data-cy="transformer-checkboxes"
+                @change="onTransformersTicked"
+              />
+              <p v-else class="mb-0" data-cy="transformers-empty">No transformers yet. Use Create &amp; Assign to add one.</p>
+            </b-form-group>
+            <AppAlert v-if="transformersMessage" variant="success" show dismissible class="transformer-card-alert" data-cy="transformers-saved" @dismissed="transformersMessage = null">{{ transformersMessage }}</AppAlert>
+            <AppAlert v-if="transformersError" variant="danger" show dismissible class="transformer-card-alert" data-cy="transformers-error" @dismissed="transformersError = null">{{ transformersError }}</AppAlert>
+            <div class="transformer-card-actions">
+              <b-button variant="success" size="sm" data-cy="transformers-save" :disabled="!transformersDirty || transformersSaving" @click="saveTransformers">
+                <template v-if="transformersSaving"><i class="fa fa-spin fa-circle-o-notch" aria-hidden="true"></i><span class="button-text">Saving…</span></template>
+                <template v-else>Save Transformers</template>
+              </b-button>
+              <b-button variant="default" size="sm" :disabled="transformersSaving" @click="openTransformerModal">Create &amp; Assign</b-button>
+              <b-button variant="warning" size="sm" to="/app/transformers" data-cy="manage-transformers">Manage Transformers</b-button>
+            </div>
+          </b-card>
+
+          <b-card title="Build History" class="mb-3" data-cy="card-build-history">
+            <div v-if="buildHistory.length">
+              <table class="table table-striped table-sm">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Build ID</th>
+                    <th>Status</th>
+                    <th>Log</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <!-- Rows are a summary only; the full log loads only from the row's View button (G-36-3). -->
+                  <tr v-for="(build, i) in buildHistory" :key="i">
+                    <td>{{ fromNow(build.date) }}</td>
+                    <td><code>{{ build.build_id }}</code></td>
+                    <td>
+                      <b-badge :variant="buildStatusVariant(build.status)">{{ build.status || '—' }}</b-badge>
+                    </td>
+                    <td>
+                      <b-button v-if="hasBuildLog(build)" size="sm" variant="link" class="p-0" data-cy="build-open-log" :aria-label="'View build log ' + build.build_id" @click="viewBuildLog(build)"><i class="la la-eye" aria-hidden="true"></i> View</b-button>
+                      <span v-else data-cy="build-no-log"><span aria-hidden="true">—</span><span class="visually-hidden">No build log</span></span>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p v-else class="text-muted mb-0">No build history.</p>
+          </b-card>
         </b-col>
       </b-row>
     </div>
+
+    <AppModal id="device-transformer-modal" title="Create & Assign Transformer" ok-title="Create & Assign" cancel-title="Close without creating" cancel-variant="default" @ok="createTransformer">
+      <AppAlert v-if="transformerError" variant="danger" show>{{ transformerError }}</AppAlert>
+      <b-form-group label="Name" label-for="device-transformer-name">
+        <b-form-input id="device-transformer-name" v-model="transformerForm.alias" required />
+      </b-form-group>
+      <b-form-group label="JavaScript" label-for="device-transformer-body">
+        <b-form-textarea id="device-transformer-body" v-model="transformerForm.body" rows="8" class="font-monospace" />
+      </b-form-group>
+      <template #footer="{ ok, cancel }">
+        <b-button variant="default" data-cy="device-transformer-cancel" @click="cancel()">Close without creating</b-button>
+        <b-button variant="primary" data-cy="device-transformer-ok" :disabled="transformerSaving" @click="ok()">Create &amp; Assign</b-button>
+      </template>
+    </AppModal>
 
     <AppModal id="transfer-modal" title="Transfer Device" ok-title="Transfer" ok-variant="warning" @ok="transferDevice">
       <p>Transfer this device to another owner.</p>
@@ -219,7 +330,8 @@ import AppCheckbox from '@/ui/AppCheckbox.vue';
 import AppCheckboxGroup from '@/ui/AppCheckboxGroup.vue';
 import AppModal from '@/ui/AppModal.vue';
 import DeviceMap from '@/components/DeviceMap/DeviceMap.vue';
-import { confirm } from '@/ui/confirm.js';
+import { confirm, confirmLeave } from '@/ui/confirm.js';
+import { openBuildLog } from '@/ui/buildLogDialog.js';
 import { showModal, hideModal } from '@/ui/modal.js';
 import { useDevicesStore } from '@/stores/devices.js';
 import { useBuildlogStore } from '@/stores/buildlog.js';
@@ -228,6 +340,8 @@ import { useRepositoriesStore } from '@/stores/repositories.js';
 import { useApikeysStore } from '@/stores/apikeys.js';
 import { useChannelsStore } from '@/stores/channels.js';
 import { fromNow } from '@/utils/time.js';
+import { parseEnvironmentJSON } from '@/utils/envJson.js';
+import { buildStatusVariant, hasBuildLog } from '@/utils/buildLog.js';
 import { platformInfo } from '@/utils/platforms.js';
 import { devicePins, formatRssi } from '@/utils/deviceGeo.js';
 import { DEVICE_SYMBOLS } from '@/utils/deviceSymbols.js';
@@ -265,9 +379,35 @@ export default {
       // Re-evaluated every minute so "It is … in the device's timezone" stays current.
       now: new Date(),
       clockTimer: null,
+      transformerForm: { alias: '', body: 'var transformer = function(status, device) { return status; };' },
+      transformerSaving: false,
+      transformerError: null,
+      // Set while the unsaved-changes confirm is open, so a second leave attempt
+      // (a double click on a link) is refused instead of opening a second dialog.
+      leavePrompting: false,
+      // Transformer Assignment save (POL-03, D-11): single-shot flag and the card's own result.
+      transformersSaving: false,
+      transformersMessage: null,
+      transformersError: null,
       buildHistory: [],
       transferForm: { to: '', mig_sources: false, mig_apikeys: false },
+      // Environment editor. envDraft is the textarea's raw text; it only reaches
+      // the device once parseEnvironmentJSON accepts it.
+      envEditing: false,
+      envDraft: '',
+      envLoading: false,
+      envLoadError: null,
+      // Clearing every variable is a legitimate edit and an expensive mistake, so
+      // it takes a second click. envLoadedCount is what the device had when the
+      // editor opened; envConfirmClear is armed only while the draft would empty it.
+      envLoadedCount: 0,
+      envConfirmClear: false,
     };
+  },
+  watch: {
+    envDraft() {
+      this.envConfirmClear = false;
+    },
   },
   computed: {
     rssiText() {
@@ -334,6 +474,31 @@ export default {
       const time = zone ? timeInZone(zone, this.now) : null;
       return time ? `It is ${time} in the device's timezone.` : 'No timezone set.';
     },
+    envError() {
+      if (this.envLoadError) return this.envLoadError;
+      const result = parseEnvironmentJSON(this.envDraft);
+      return result.ok ? null : result.error;
+    },
+    transformerOptions() {
+      return (this.getTransformers() || []).map(t => ({ value: t.utid, text: t.alias || t.utid }));
+    },
+    // Assigned utids with no transformer behind them (deleted, or the list failed to load) still get a
+    // checkbox, so they can be seen and unticked instead of being re-saved invisibly (37 WR-01).
+    assignmentOptions() {
+      const known = new Set(this.transformerOptions.map(o => o.value));
+      const assigned = [...((this.device && this.device.transformers) || []), ...(this.editForm.transformers || [])];
+      const missing = [...new Set(assigned)].filter(utid => utid && !known.has(utid));
+      return [...this.transformerOptions, ...missing.map(utid => ({ value: utid, text: '(missing) ' + utid }))];
+    },
+    // The ticks differ from the stored assignment (POL-03, D-09). Compared as sets: order and
+    // duplicates do not count, and a device without a transformers array has none assigned.
+    transformersDirty() {
+      if (!this.device) return false;
+      const ticked = new Set(this.editForm.transformers || []);
+      const stored = new Set(Array.isArray(this.device.transformers) ? this.device.transformers : []);
+      if (ticked.size !== stored.size) return true;
+      return [...ticked].some(utid => !stored.has(utid));
+    },
     linkedRepository() {
       return (this.getRepositories() || []).find(repo => repo.id === this.device.source) || null;
     },
@@ -358,17 +523,35 @@ export default {
   beforeUnmount() {
     clearInterval(this.clockTimer);
   },
+  // Every route leave (Manage Transformers, sidebar, breadcrumb, Back) asks first while the
+  // assignment has unsaved ticks (37 IN-02, D-10). There is no page-unload prompt (D-12).
+  // vue-router 4: the resolved value is the answer, false cancels the navigation.
+  async beforeRouteLeave() {
+    if (!this.transformersDirty) return true;
+    if (this.leavePrompting) return false;
+    this.leavePrompting = true;
+    try {
+      return await confirmLeave();
+    } finally {
+      this.leavePrompting = false;
+    }
+  },
   methods: {
     fromNow,
+    buildStatusVariant,
+    hasBuildLog,
+    // The one shared BuildLogDialog (Notifications.vue) opens on this build; nothing mounts here.
+    // A build without a string build_id opens nothing.
+    viewBuildLog(build) { openBuildLog(build); },
     ...mapState(useDevicesStore, { getByUdid: 'getByUdid' }),
     ...mapState(useBuildlogStore, { getBuildItems: 'getItems' }),
     ...mapState(useTransformersStore, { getTransformers: 'getItems' }),
     ...mapState(useRepositoriesStore, { getRepositories: 'getItems' }),
     ...mapState(useApikeysStore, { getApikeys: 'getItems' }),
     ...mapState(useChannelsStore, { getChannels: 'getItems' }),
-    ...mapActions(useDevicesStore, ['loadDevices', 'revokeDevices', 'buildFirmware', 'transferDevices', 'updateDevice', 'attachSource', 'detachSource', 'attachMesh', 'detachMesh']),
+    ...mapActions(useDevicesStore, ['loadDevices', 'revokeDevices', 'buildFirmware', 'transferDevices', 'updateDevice', 'fetchDeviceDetail', 'attachSource', 'detachSource', 'attachMesh', 'detachMesh']),
     ...mapActions(useBuildlogStore, ['fetchBuildLog']),
-    ...mapActions(useTransformersStore, { fetchTransformers: 'fetchItems' }),
+    ...mapActions(useTransformersStore, { fetchTransformers: 'fetchItems', createTransformerItem: 'createItem' }),
     ...mapActions(useRepositoriesStore, { fetchRepositories: 'fetchItems' }),
     ...mapActions(useApikeysStore, { fetchApikeys: 'fetchItems' }),
     ...mapActions(useChannelsStore, { fetchChannels: 'fetchItems' }),
@@ -389,12 +572,13 @@ export default {
       const keepAlias = !!before && this.editForm.alias !== before.alias;
       const keepDescription = !!before && (this.editForm.description || '') !== (before.description || '');
       const keepTags = !!before && this.tagsDirty;
+      const keepTransformers = !!before && this.transformersDirty;
       if (results[0].status === 'rejected' && before) this.device = before;
       else this.device = this.getByUdid()(udid) || null;
       if (this.device) {
         if (!keepAlias) this.editForm.alias = this.device.alias;
         if (!keepDescription) this.editForm.description = this.device.description || '';
-        this.editForm.transformers = [...(this.device.transformers || [])];
+        if (!keepTransformers) this.editForm.transformers = [...(this.device.transformers || [])];
         // Saved on toggle, so there is never an unsaved draft to keep. Only a stored `true`
         // is on: the API's auto-update checks are truthy/=== true, and a missing field is off.
         this.editForm.auto_update = this.device.auto_update === true;
@@ -613,6 +797,164 @@ export default {
         this.$router.push('/app/devices');
       } else {
         this.error = (result && result.message) || 'Failed to revoke device.';
+      }
+    },
+    // Actions-card entry point: an open draft is never reloaded (that would drop
+    // unsaved edits); either way the editor is scrolled into view and focused.
+    async openEnvironmentEditor() {
+      if (!this.envEditing) await this.editEnvironment();
+      if (this.envEditing) this.focusEnvironmentDraft();
+    },
+    focusEnvironmentDraft() {
+      this.$nextTick(() => {
+        const el = this.$el && typeof this.$el.querySelector === 'function' ? this.$el.querySelector('[data-cy=env-draft]') : null;
+        if (!el) return;
+        if (typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'center' });
+        if (typeof el.focus === 'function') el.focus();
+      });
+    },
+    async editEnvironment() {
+      // Re-fetching would overwrite envDraft with the stored JSON.
+      if (this.envEditing || this.envLoading) return;
+      this.envLoading = true;
+      this.envLoadError = null;
+      this.error = null;
+
+      let detail = null;
+      try {
+        detail = await this.fetchDeviceDetail({ udid: this.device.udid });
+      } catch (e) {
+        detail = null;
+      }
+
+      // getDeviceDetail answers with the device document itself; an error comes
+      // back as a { success: false } envelope instead. Opening the editor on a
+      // failed read would show an empty object and saving it would wipe the
+      // stored environment, so bail out loudly instead.
+      if (!detail || typeof detail !== 'object' || detail.success === false || !detail.udid) {
+        this.envLoading = false;
+        this.error = 'Could not load the stored environment.';
+        return;
+      }
+
+      const stored = detail.environment || {};
+
+      if (typeof stored !== 'object' || Array.isArray(stored)) {
+        this.envLoadError = 'Stored environment is not a JSON object.';
+      }
+
+      this.envDraft = JSON.stringify(stored, null, 2);
+      this.envLoadedCount = Object.keys(stored).length;
+      this.envConfirmClear = false;
+      this.envEditing = true;
+      this.envLoading = false;
+    },
+    cancelEnvironmentEdit() {
+      this.envEditing = false;
+      this.envDraft = '';
+      this.envLoadError = null;
+      this.envConfirmClear = false;
+    },
+    async saveEnvironment() {
+      const parsed = parseEnvironmentJSON(this.envDraft);
+      if (!parsed.ok) return;
+
+      if (!Object.keys(parsed.value).length && this.envLoadedCount > 0 && !this.envConfirmClear) {
+        this.envConfirmClear = true;
+        return;
+      }
+
+      const result = await this.updateDevice({
+        udid: this.device.udid,
+        changes: { environment: parsed.value },
+      });
+
+      if (result && result.success) {
+        this.message = 'Environment saved.';
+        this.envEditing = false;
+        this.envDraft = '';
+        this.envConfirmClear = false;
+        await this.loadDevice();
+      } else {
+        this.error = (result && result.message) || 'Failed to save the environment.';
+      }
+    },
+    openTransformerModal() {
+      this.transformerError = null;
+      showModal('device-transformer-modal');
+    },
+    async createTransformer(event) {
+      event.preventDefault();
+      if (this.transformerSaving) return;
+      this.transformerError = null;
+      const alias = this.transformerForm.alias.trim();
+      if (!alias) { this.transformerError = 'Enter a transformer name.'; return; }
+      if ((this.getTransformers() || []).some(t => t.alias === alias)) {
+        this.transformerError = 'A transformer with this name already exists.';
+        return;
+      }
+      this.transformerSaving = true;
+      try {
+        const created = await this.createTransformerItem({ alias, body: this.transformerForm.body });
+        if (!created || !created.success) throw new Error('Could not create transformer.');
+        // Assign from the device's stored transformers, not from the checkboxes:
+        // an unsaved checkbox change must not be written as a side effect.
+        const stored = Array.isArray(this.device.transformers) ? this.device.transformers : [];
+        const selected = [...new Set([...stored, created.utid])];
+        const pending = [...new Set([...(this.editForm.transformers || []), created.utid])];
+        const saved = await this.updateDevice({ udid: this.device.udid, changes: { transformers: selected } });
+        if (!saved || !saved.success) {
+          this.transformerError = 'Transformer created, but assignment failed. Tick it in the list and save to retry.';
+          return;
+        }
+        hideModal('device-transformer-modal');
+        this.transformerForm.alias = '';
+        this.device = Object.assign({}, this.device, { transformers: selected });
+        this.message = 'Transformer created and assigned.';
+        await this.loadDevice();
+        // loadDevice resets the checkboxes to the stored list; restore the user's unsaved
+        // checkbox state (plus the new transformer) so it can still be saved or discarded.
+        if (this.device) this.editForm.transformers = pending;
+      } catch (e) {
+        this.transformerError = e.message || 'Could not create transformer.';
+      } finally {
+        this.transformerSaving = false;
+      }
+    },
+    // The checkbox group's user change (it hands over the array), not a watcher: loadDevice()
+    // reassigns the array after a save, and that must not wipe the "Transformers saved." it just set.
+    onTransformersTicked() {
+      this.transformersMessage = null;
+      this.transformersError = null;
+    },
+    async saveTransformers() {
+      if (this.transformersSaving) return;
+      this.transformersSaving = true;
+      this.transformersMessage = null;
+      this.transformersError = null;
+      try {
+        const sent = [...(this.editForm.transformers || [])];
+        let result = null;
+        try {
+          result = await this.updateDevice({
+            udid: this.device.udid,
+            changes: { transformers: sent },
+          });
+        } catch (e) {
+          result = null;
+        }
+        if (!result || !result.success) {
+          // The ticks stay as they are, so the dirty note stays and a retry sends them again.
+          this.transformersError = 'Could not save the transformers. Try again.';
+          return;
+        }
+        // The stored list is what was sent, even if the re-read below fails (WR-05).
+        this.device = Object.assign({}, this.device, { transformers: [...sent] });
+        // Set before the reload: the write is stored even if the reload reports a problem.
+        this.transformersMessage = 'Transformers saved.';
+        await this.loadDevice();
+      } finally {
+        this.transformersSaving = false;
       }
     },
     openTransfer() { showModal('transfer-modal'); },
