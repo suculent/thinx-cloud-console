@@ -8,6 +8,10 @@ import Login from './pages/Login/Login.vue';
 import ErrorPage from './pages/Error/Error.vue';
 import OAuthReturn from './pages/OAuthReturn/OAuthReturn.vue';
 import PasswordReset from './pages/PasswordReset/PasswordReset.vue';
+// Dashboard is the landing route and Vue 2 imported it eagerly: the frozen oracle (profile.spec
+// PROF-06) hash-changes to it and clicks away at once, and a lazy chunk still in flight made
+// vue-router restore the old URL when that navigation was cancelled (06-10).
+import Dashboard from './pages/Visits/Visits.vue';
 
 // Hash history: nginx only ever sees GET / plus assets and the API paths.
 // Every route points at PagePlaceholder until its real page lands. The parent /app now renders
@@ -45,7 +49,7 @@ const routes = [
     component: Layout,
     meta: { requiresAuth: true },
     children: [
-      { path: 'dashboard', name: 'Dashboard', component: () => import('@/pages/Visits/Visits.vue') },
+      { path: 'dashboard', name: 'Dashboard', component: Dashboard },
       { path: 'devices', name: 'Devices', component: () => import('@/pages/Devices/Devices.vue') },
       { path: 'device/:udid', name: 'DeviceDetail', component: () => import('@/pages/Devices/DeviceDetail.vue') },
       { path: 'apikeys', name: 'API Keys', component: () => import('@/pages/Apikeys/Apikeys.vue') },
