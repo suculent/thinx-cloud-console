@@ -45,7 +45,7 @@ const routes = [
     component: Layout,
     meta: { requiresAuth: true },
     children: [
-      { path: 'dashboard', name: 'Dashboard', component: PagePlaceholder },
+      { path: 'dashboard', name: 'Dashboard', component: () => import('@/pages/Visits/Visits.vue') },
       { path: 'devices', name: 'Devices', component: () => import('@/pages/Devices/Devices.vue') },
       { path: 'device/:udid', name: 'DeviceDetail', component: () => import('@/pages/Devices/DeviceDetail.vue') },
       { path: 'apikeys', name: 'API Keys', component: () => import('@/pages/Apikeys/Apikeys.vue') },
