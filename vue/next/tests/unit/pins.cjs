@@ -11,12 +11,14 @@
 //   - the five Phase-6 CodeMirror 6 names carry their research pins (06-06, T-06-SC), and
 //     @codemirror/state + @codemirror/view resolve to a SINGLE version each in yarn.lock (T-06-10:
 //     a split copy throws "multiple instances of @codemirror/state" only at runtime)
+//   - the two Phase-6 chart names (chart.js 4, vue-chartjs 5) carry their research pins (06-09,
+//     T-06-SC, D-07), as runtime dependencies; both join the same P6 group
 //   - moment is absent (D-04: dayjs replaces it)
 //   - glyphicons-halflings and vue-jwt-decode are absent (D3-13, F9; both SUS no-repository)
 //   - @vitejs/plugin-legacy is absent (ESM only; its inline scripts violate the prod CSP)
 //   - "type" is "module" and engines.node is ">=22.13"
 //   - no prepare / postinstall script (a prepare script runs on every yarn install)
-//   - yarn.lock resolves each of the twenty-seven to exactly its pin
+//   - yarn.lock resolves each of the twenty-nine to exactly its pin
 //
 // Node built-ins only. Exit 0 on a full pass, 1 on the first failure.
 
@@ -66,12 +68,16 @@ const P5 = {
 
 // Phase 6 (06-06, T-06-SC): the CodeMirror 6 editor surface (hand-rolled, no wrapper), behind the
 // blocking legitimacy checkpoint. Installed --ignore-scripts; runtime dependencies, exact pins.
+// 06-09 (T-06-SC, D-07) extends this same group with chart.js 4 + vue-chartjs 5 (the Dashboard
+// charts); the Chart.register(...) set lands in 06-10, never chart.js/auto (D-06).
 const P6 = {
   '@codemirror/state': '6.7.6',
   '@codemirror/view': '6.44.3',
   '@codemirror/commands': '6.11.2',
   '@codemirror/language': '6.13.1',
   '@codemirror/lang-javascript': '6.2.5',
+  'chart.js': '4.6.3',
+  'vue-chartjs': '5.3.7',
 };
 
 // Every pin that must resolve exactly in package.json and yarn.lock.
@@ -122,7 +128,7 @@ check('the four Phase-5 names are declared at their research pins', () => {
   });
 });
 
-check('the five Phase-6 CodeMirror 6 names are declared at their research pins, as runtime dependencies', () => {
+check('the seven Phase-6 names (five CodeMirror 6 + chart.js + vue-chartjs) are declared at their research pins, as runtime dependencies', () => {
   Object.keys(P6).forEach((name) => {
     assert.strictEqual(specs[name], P6[name], `${name}: expected ${P6[name]}, found ${specs[name]}`);
     assert.strictEqual((pkg.dependencies || {})[name], P6[name], `${name} must be under dependencies, not devDependencies`);
@@ -178,7 +184,7 @@ function lockBlocks(text) {
   return blocks;
 }
 
-check('yarn.lock resolves each of the twenty-seven to exactly its pin', () => {
+check('yarn.lock resolves each of the twenty-nine to exactly its pin', () => {
   const blocks = lockBlocks(lock);
   Object.keys(PINNED).forEach((name) => {
     const spec = `${name}@${PINNED[name]}`;
