@@ -184,6 +184,30 @@
       <!-- Admin Tab: visible only to admin users (v-if removes it from the DOM for non-admins, PROF-04). -->
       <AppTab v-if="profile && profile.admin === true" id="admin" title="Admin" :title-link-attributes="adminTabLink">
         <div data-cy="pane-admin" style="max-width:500px">
+          <!-- Admin Status (frozen Profile.vue:172-201): shown only inside this admin-only tab. The owner id
+               is the same value the Account tab renders; it is text-interpolated and never logged. -->
+          <b-card title="Admin Status" class="mb-3">
+            <table class="table table-sm table-borderless mb-0">
+              <tr><td class="text-muted" style="width:140px">Username</td><td>{{ profile && profile.username }}</td></tr>
+              <tr>
+                <td class="text-muted">Owner ID</td>
+                <td>
+                  <div class="d-flex align-items-center" style="gap:6px">
+                    <code style="font-size:11px;word-break:break-all;flex:1;min-width:0">{{ profile && profile.owner }}</code>
+                    <b-button
+                      v-if="profile && profile.owner"
+                      size="sm"
+                      variant="link"
+                      class="p-0"
+                      title="Copy Owner ID to clipboard"
+                      @click="copyToClipboard(profile.owner)"
+                    ><i class="la la-copy"></i></b-button>
+                  </div>
+                </td>
+              </tr>
+              <tr><td class="text-muted">Admin</td><td><b-badge variant="success">Yes</b-badge></td></tr>
+            </table>
+          </b-card>
           <b-card border-variant="secondary">
             <p class="mb-2">Open the admin console to manage users, revoke sessions, and impersonate non-admin users for support.</p>
             <router-link to="/app/admin/users" class="btn btn-primary btn-sm">Open Admin Console</router-link>

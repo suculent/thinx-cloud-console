@@ -63,6 +63,56 @@ describe('Profile tab frame and AdminUsers table (Vue 3)', function() {
 
   });
 
+  describe('Admin Status card (frozen Profile.vue parity, closed in 06-05)', function() {
+
+    it('Should show the username, the owner id with a working copy button and the Admin badge for an admin', function() {
+      cy.stubThinxApi({ profile: 'api/profile-admin.json' });
+      cy.visitAppRoute('/app/profile', {
+        session: true,
+        onBeforeLoad(win) {
+          cy.stub(win.navigator.clipboard, 'writeText').as('writeText').resolves();
+        },
+      });
+      cy.get('[data-cy=tab-admin]').click();
+      cy.get('[data-cy=pane-admin]').should('be.visible').within(() => {
+        cy.contains('.card-title', 'Admin Status').should('be.visible');
+        cy.contains('tr', 'Username').should('contain', 'cypress-test');
+        cy.contains('tr', 'Owner ID').find('code').should('have.text', 'test-owner-0000');
+        cy.contains('tr', 'Admin').find('.badge').should('contain', 'Yes').and('have.class', 'text-bg-success');
+        // The existing Open Admin Console card stays below the status card.
+        cy.contains('a', 'Open Admin Console').should('have.attr', 'href').and('include', '/app/admin/users');
+        cy.get('button[title="Copy Owner ID to clipboard"]').click();
+      });
+      cy.get('@writeText').should('have.been.calledOnceWithExactly', 'test-owner-0000');
+      cy.get('.toast.show').should('have.length', 1).and('contain.text', 'Copied to clipboard');
+    });
+
+    it('Should not render the card, or the Admin tab, for a non-admin profile', function() {
+      cy.stubThinxApi();
+      cy.visitAppRoute('/app/profile', { session: true });
+      cy.get('[data-cy=tab-profile]').should('exist');
+      cy.get('[data-cy=pane-admin]').should('not.exist');
+      cy.contains('Admin Status').should('not.exist');
+    });
+
+    it('Should show a hostile owner id as literal text', function() {
+      const hostile = '<img src=x onerror="window.__pwned=1">';
+      cy.fixture('api/profile-admin.json').then((profile) => {
+        const copy = JSON.parse(JSON.stringify(profile));
+        copy.response.owner = hostile;
+        cy.stubThinxApi();
+        cy.intercept({ method: 'GET', pathname: '/api/v2/profile' }, { body: copy }).as('hostileAdmin');
+      });
+      cy.visitAppRoute('/app/profile', { session: true });
+      cy.wait('@hostileAdmin');
+      cy.get('[data-cy=tab-admin]').click();
+      cy.get('[data-cy=pane-admin] code').should('have.text', hostile);
+      cy.get('[data-cy=pane-admin] img').should('not.exist');
+      cy.window().its('__pwned').should('be.undefined');
+    });
+
+  });
+
   describe('AdminUsers table', function() {
 
     it('Should render one user-row per user from the stubbed envelope', function() {
