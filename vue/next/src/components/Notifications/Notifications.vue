@@ -51,6 +51,7 @@ import BuildLogDialog from '@/components/BuildLogDialog/BuildLogDialog.vue';
 import IconButton from '@/components/IconButton/IconButton.vue';
 import { useBuildlogStore } from '@/stores/buildlog.js';
 import { buildStatusVariant, hasBuildLog } from '@/utils/buildLog.js';
+import { buildLogRequest } from '@/ui/buildLogDialog.js';
 
 // Mechanical Vue 2 -> Vue 3 port of vue/src/components/Notifications/Notifications.vue (D3-10):
 // the store getters and actions come from Pinia mapState/mapActions kept in methods (Pattern 2, so
@@ -69,11 +70,20 @@ export default {
     };
   },
   computed: {
+    openRequest() { return buildLogRequest; },
     recentBuilds() {
       return (this.buildItems || [])
         .slice()
         .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0))
         .slice(0, 10);
+    },
+  },
+  watch: {
+    // This is the one BuildLogDialog in the app. Pages (Devices, Device Detail) ask for it through
+    // openBuildLog() in @/ui/buildLogDialog.js; each request opens the dialog on that build.
+    'openRequest.seq'() {
+      const build = this.openRequest.build;
+      if (build) this.openBuildLog(build);
     },
   },
   created() {
