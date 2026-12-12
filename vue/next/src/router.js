@@ -58,7 +58,7 @@ const routes = [
       { path: 'transformers', name: 'Transformers', component: PagePlaceholder },
       { path: 'transformer/:utid', name: 'TransformerEditor', component: PagePlaceholder },
       { path: 'enviros', name: 'Environment Globals', component: PagePlaceholder },
-      { path: 'channels', name: 'Mesh Channels', component: PagePlaceholder },
+      { path: 'channels', name: 'Mesh Channels', component: () => import('@/pages/Channels/Channels.vue') },
       { path: 'profile', name: 'Profile', component: PagePlaceholder },
       { path: 'admin/users', name: 'AdminUsers', component: PagePlaceholder },
     ],
