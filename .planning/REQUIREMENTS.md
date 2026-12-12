@@ -69,22 +69,22 @@
 
 ### Transformers (XFORM)
 
-- [ ] **XFORM-01**: The Transformers page and `/app/transformer/:utid` route are at parity (dedicated endpoints, base64 round-trip, unsaved-changes guard).
-- [ ] **XFORM-02**: A hand-rolled CodeMirror 6 `CodeEditor.vue` provides JS editing at parity: `v-model` via update listener, dirty only on user transactions (not programmatic load), `indentWithTab`, 2-space indent, a small theme.
+- [x] **XFORM-01**: The Transformers page and `/app/transformer/:utid` route are at parity (dedicated endpoints, base64 round-trip, unsaved-changes guard).
+- [x] **XFORM-02**: A hand-rolled CodeMirror 6 `CodeEditor.vue` provides JS editing at parity: `v-model` via update listener, dirty only on user transactions (not programmatic load), `indentWithTab`, 2-space indent, a small theme.
 
 ### History (HIST)
 
-- [ ] **HIST-01**: History is at parity: Build Log / Audit Log tab split with URL state (`/app/history/builds`, `/audit`), inline log expand, date-range + flag filters with deep-link hydration (tab bound by id, not index).
+- [x] **HIST-01**: History is at parity: Build Log / Audit Log tab split with URL state (`/app/history/builds`, `/audit`), inline log expand, date-range + flag filters with deep-link hydration (tab bound by id, not index).
 
 ### Dashboard (DASH)
 
-- [ ] **DASH-01**: The dashboard is at parity: 6 metric cards from `/stats` with today/week/month breakdowns, Recent Builds and Recent Audit Events widgets.
-- [ ] **DASH-02**: The Checkins Timeline chart is ported to chart.js 4 + vue-chartjs 5 with explicit registration and the 7/31/365-day range selector, rendering at parity (DASH-04 zip-download remains blocked on `OPS-builder-broken`; parity = no worse than Vue 2).
+- [x] **DASH-01**: The dashboard is at parity: 6 metric cards from `/stats` with today/week/month breakdowns, Recent Builds and Recent Audit Events widgets.
+- [x] **DASH-02**: The Checkins Timeline chart is ported to chart.js 4 + vue-chartjs 5 with explicit registration and the 7/31/365-day range selector, rendering at parity (DASH-04 zip-download remains blocked on `OPS-builder-broken`; parity = no worse than Vue 2).
 
 ### Profile & admin (PROF)
 
-- [ ] **PROF-01**: Profile/account page is at parity (Profile/Avatar/Notifications/Admin tabs, account-delete flow with teardown, header dropdown access).
-- [ ] **PROF-02**: Admin Users page (`/app/admin/users`) is at parity (paginated plain-`<table>` user list, session revocation, impersonation with sticky banner + MM:SS countdown + Exit, conditional sidebar nav). PROF-04 non-admin negative case = no worse than Vue 2.
+- [x] **PROF-01**: Profile/account page is at parity (Profile/Avatar/Notifications/Admin tabs, account-delete flow with teardown, header dropdown access).
+- [x] **PROF-02**: Admin Users page (`/app/admin/users`) is at parity (paginated plain-`<table>` user list, session revocation, impersonation with sticky banner + MM:SS countdown + Exit, conditional sidebar nav). PROF-04 non-admin negative case = no worse than Vue 2.
 
 ### Observability (OBS)
 
@@ -173,13 +173,13 @@
 | DEV-01 | Phase 5 | Complete |
 | DEV-02 | Phase 5 | Complete |
 | DEV-03 | Phase 5 | Complete |
-| HIST-01 | Phase 6 | Pending |
-| PROF-01 | Phase 6 | Pending |
-| PROF-02 | Phase 6 | Pending |
-| XFORM-01 | Phase 6 | Pending |
-| XFORM-02 | Phase 6 | Pending |
-| DASH-01 | Phase 6 | Pending |
-| DASH-02 | Phase 6 | Pending |
+| HIST-01 | Phase 6 | Complete |
+| PROF-01 | Phase 6 | Complete |
+| PROF-02 | Phase 6 | Complete |
+| XFORM-01 | Phase 6 | Complete |
+| XFORM-02 | Phase 6 | Complete |
+| DASH-01 | Phase 6 | Complete |
+| DASH-02 | Phase 6 | Complete |
 | TEST-03 | Phase 7 | Pending |
 | SEC-01 | Phase 7 | Pending |
 | CUT-01 | Phase 7 | Pending |

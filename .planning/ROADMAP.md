@@ -31,9 +31,9 @@ All 11 v1.999 phases are complete and archived. Per-phase detail lives in [`mile
 - [x] **Phase 1: Spikes, Parity Oracle & Dead-Code Cleanup (on Vue 2)** - Resolve the riskiest unknowns, delete dead code, harden Cypress/selectors on Vue 2 ✓ 2026-12-03
 - [x] **Phase 2: Toolchain & Dark Delivery Skeleton** - Vue 3 app builds at pinned versions and rides dark in the production image behind a canary cookie (completed 2026-12-09)
 - [x] **Phase 3: Shell, Auth & UI Primitive Layer** - Login/OAuth/reset, session core, app shell, BS5 theme, modal/toast/alert layer, Rollbar plugin (completed 2026-12-10)
-- [ ] **Phase 4: Pinia Stores & Ported Logic Tests** - Remaining Vuex modules converted mechanically; logic specs ported to Vitest
-- [ ] **Phase 5: Fleet Management Views** - CRUD pages, Devices list, Device Detail, Build-Log dialog at parity
-- [ ] **Phase 6: History, Account, Transformers & Dashboard Views** - Remaining views at parity, incl. the CodeMirror 6 editor and chart.js 4 dashboard
+- [x] **Phase 4: Pinia Stores & Ported Logic Tests** - Remaining Vuex modules converted mechanically; logic specs ported to Vitest (completed 2026-12-11)
+- [x] **Phase 5: Fleet Management Views** - CRUD pages, Devices list, Device Detail, Build-Log dialog at parity (completed 2026-12-12)
+- [x] **Phase 6: History, Account, Transformers & Dashboard Views** - Remaining views at parity, incl. the CodeMirror 6 editor and chart.js 4 dashboard (completed 2026-12-12)
 - [ ] **Phase 7: Parity Sweep & Hardening** - Same specs green on both apps, CSP smoke under prod CSP, Rollbar redaction, screenshot diff, manual walks
 - [ ] **Phase 8: Cutover & Retirement** - Flip the nginx map default with a rehearsed rollback, honor the rollback window, retire Vue 2
 
@@ -222,24 +222,24 @@ Plans:
   2. A user can use the Profile, Avatar, Notifications and Admin tabs and the account-delete flow (with teardown). An admin can use the paginated Admin Users table, revoke sessions and impersonate with the sticky banner, MM:SS countdown and Exit. The Admin tab and nav stay hidden or blocked for non-admins, no worse than Vue 2 (PROF-04's negative case remains unverified at v1.999).
   3. On `/app/transformer/:utid` the CodeMirror 6 editor edits JavaScript with `indentWithTab` and 2-space indent. Opening a transformer does not mark it dirty and a user edit does, leaving with unsaved changes prompts a confirm, and save and load round-trip base64.
   4. The dashboard shows 6 metric cards with today/week/month breakdowns plus Recent Builds and Recent Audit Events widgets, and the Checkins Timeline renders via chart.js 4 and vue-chartjs 5 with a working 7/31/365-day selector and no CSP violation. DASH-04 zip download stays blocked on `OPS-builder-broken` (parity means no worse than Vue 2).
-**Plans:** 0/10 complete (06-01..06-10; 6a/6b first, 6c/6d last; waves 1-4)
+**Plans:** 11/10 complete (06-01..06-10 across waves 1-4, + 06-11 WR-01 impersonation-residue gap-closure)
 **Wave 1**
-- [ ] 06-01-PLAN.md — 6a History tracer (tabs by id) + Phase-6 CI oracle gate [wave 1]
-- [ ] 06-06-PLAN.md — 6c CodeMirror 6 dependency legitimacy checkpoint + resolve.dedupe + pins P6 (autonomous:false) [wave 1]
+- [x] 06-01-PLAN.md — 6a History tracer (tabs by id) + Phase-6 CI oracle gate [wave 1]
+- [x] 06-06-PLAN.md — 6c CodeMirror 6 dependency legitimacy checkpoint + resolve.dedupe + pins P6 (autonomous:false) [wave 1]
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 06-02-PLAN.md — 6a History expansion: filter hydration, inline expand, per-table paging [wave 2]
-- [ ] 06-03-PLAN.md — 6b tracer: Profile 5-tab frame + AdminUsers table + route swaps + non-admin block [wave 2]
-- [ ] 06-09-PLAN.md — 6d chart.js 4 + vue-chartjs 5 dependency legitimacy checkpoint + pins P6 (autonomous:false) [wave 2]
+- [x] 06-02-PLAN.md — 6a History expansion: filter hydration, inline expand, per-table paging [wave 2]
+- [x] 06-03-PLAN.md — 6b tracer: Profile 5-tab frame + AdminUsers table + route swaps + non-admin block [wave 2]
+- [x] 06-09-PLAN.md — 6d chart.js 4 + vue-chartjs 5 dependency legitimacy checkpoint + pins P6 (autonomous:false) [wave 2]
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 06-04-PLAN.md — 6b Profile expansion: notifications, avatar (inline b-form-file), account-delete teardown, GitHub token [wave 3]
-- [ ] 06-05-PLAN.md — 6b AdminUsers + impersonation ENTER flow + D-04 no-residue spec [wave 3]
-- [ ] 06-07-PLAN.md — 6c CodeEditor.vue (CM6) + TransformerEditor (base64, confirm-on-leave) + routes [wave 3]
+- [x] 06-04-PLAN.md — 6b Profile expansion: notifications, avatar (inline b-form-file), account-delete teardown, GitHub token [wave 3]
+- [x] 06-05-PLAN.md — 6b AdminUsers + impersonation ENTER flow + D-04 no-residue spec [wave 3]
+- [x] 06-07-PLAN.md — 6c CodeEditor.vue (CM6) + TransformerEditor (base64, confirm-on-leave) + routes [wave 3]
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 06-08-PLAN.md — 6c Transformers list: typed-confirm bulk delete + create modal [wave 4]
-- [ ] 06-10-PLAN.md — 6d Dashboard (Visits) + CheckinsTimeline chart.js-4 rewrite + DASH-04 verbatim-inert [wave 4]
+- [x] 06-08-PLAN.md — 6c Transformers list: typed-confirm bulk delete + create modal [wave 4]
+- [x] 06-10-PLAN.md — 6d Dashboard (Visits) + CheckinsTimeline chart.js-4 rewrite + DASH-04 verbatim-inert [wave 4]
 **UI hint**: yes
 
 **Notes:**
@@ -295,7 +295,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8
 | 3. Shell, Auth & UI Primitive Layer | v2.0 | 9/9 | Complete    | 2026-12-10 |
 | 4. Pinia Stores & Ported Logic Tests | v2.0 | 6/6 | Complete    | 2026-12-11 |
 | 5. Fleet Management Views | v2.0 | 10/10 | Complete    | 2026-12-12 |
-| 6. History, Account, Transformers & Dashboard Views | v2.0 | 0/TBD | Not started | - |
+| 6. History, Account, Transformers & Dashboard Views | v2.0 | 11/10 | Complete    | 2026-12-12 |
 | 7. Parity Sweep & Hardening | v2.0 | 0/TBD | Not started | - |
 | 8. Cutover & Retirement | v2.0 | 0/TBD | Not started | - |
 
