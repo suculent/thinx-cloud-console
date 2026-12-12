@@ -7,3 +7,25 @@ import '../../../cypress/support/e2e';
 import { register as registerCypressGrep } from '@cypress/grep';
 
 registerCypressGrep();
+
+// Fail-on-CSP-violation gate (Phase 5, research A5). The Vue 3 oracle runs against the Vite dev
+// server, so the production CSP is not enforced there; a securitypolicyviolation event still fires
+// for any <meta> CSP the page or a spec sets, and the dist run enforces the real policy. Violations
+// are collected in a module-level array (testIsolation and reloads recreate the window) and only
+// the directive and the blocked origin are recorded, never a URL query or a body. A failing
+// afterEach makes Mocha skip the rest of that suite, which is the point: a CSP break must be loud.
+const cspViolations = [];
+
+Cypress.on('window:before:load', (win) => {
+  win.addEventListener('securitypolicyviolation', (event) => {
+    cspViolations.push(`${event.effectiveDirective || event.violatedDirective} blocked ${String(event.blockedURI).split('?')[0].slice(0, 120)}`);
+  });
+});
+
+beforeEach(() => {
+  cspViolations.length = 0;
+});
+
+afterEach(function () {
+  expect(cspViolations, `securitypolicyviolation events during "${this.currentTest.title}"`).to.deep.equal([]);
+});
