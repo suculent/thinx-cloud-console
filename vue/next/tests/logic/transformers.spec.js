@@ -6,7 +6,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import Api from '../../src/core/api.js';
 import { useTransformersStore } from '../../src/stores/transformers.js';
+import { EditorState } from '@codemirror/state';
 import { freshPinia } from './helpers/pinia.js';
+import { isUserEditTransaction, hasUserEdit } from '../../src/components/CodeEditor/dirty.js';
 import { reply, reject } from './helpers/fake-fetch.js';
 
 const HOST = 'http://localhost';
@@ -286,5 +288,42 @@ describe('transformers state shape', () => {
     first.items = [{ id: 'x' }];
     const second = storeOver({});
     expect(second.items).toEqual([]);
+  });
+});
+
+// D-05: the CodeEditor dirty gate. EditorState is DOM-less, so real CM6 transactions are built here
+// (an EditorView is not, and is covered by cypress/integration/transformer-editor.spec.js).
+describe('CodeEditor dirty predicate (D-05)', () => {
+  const state = EditorState.create({ doc: 'abc' });
+  const change = { from: 0, to: 3, insert: 'xyz' };
+
+  it('is false for a programmatic dispatch with no userEvent (the initial load)', () => {
+    const tr = state.update({ changes: change });
+    expect(tr.docChanged).toBe(true);
+    expect(isUserEditTransaction(tr)).toBe(false);
+    expect(hasUserEdit([tr])).toBe(false);
+  });
+
+  it.each(['input', 'input.type', 'input.paste', 'delete.backward', 'delete.cut', 'move.drop', 'undo', 'redo'])(
+    'is true for the user event %s',
+    (userEvent) => {
+      const tr = state.update({ changes: change, userEvent });
+      expect(isUserEditTransaction(tr)).toBe(true);
+      expect(hasUserEdit([tr])).toBe(true);
+    },
+  );
+
+  it('is false for an unrelated user event (select) and for non-transactions', () => {
+    expect(isUserEditTransaction(state.update({ userEvent: 'select.pointer' }))).toBe(false);
+    expect(isUserEditTransaction(undefined)).toBe(false);
+    expect(isUserEditTransaction({})).toBe(false);
+    expect(hasUserEdit(undefined)).toBe(false);
+    expect(hasUserEdit([])).toBe(false);
+  });
+
+  it('is true when any transaction of an update is a user edit', () => {
+    const load = state.update({ changes: change });
+    const typed = state.update({ changes: change, userEvent: 'input.type' });
+    expect(hasUserEdit([load, typed])).toBe(true);
   });
 });
