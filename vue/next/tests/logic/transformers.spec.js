@@ -327,3 +327,29 @@ describe('CodeEditor dirty predicate (D-05)', () => {
     expect(hasUserEdit([load, typed])).toBe(true);
   });
 });
+
+// XFORM-02: the body round-trips base64 UTF-8. The page decodes with decodeURIComponent(escape(atob()))
+// and the store encodes with btoa(unescape(encodeURIComponent())); non-ASCII must survive both ways,
+// and the stored form must stay plain base64 (what the API and the frozen Vue 2 editor read).
+describe('transformer body base64 round-trip (XFORM-02)', () => {
+  const decode = (stored) => decodeURIComponent(escape(atob(stored)));
+  const BODIES = [
+    '',
+    'var transformer = function(status, device) {\n  return status;\n};',
+    '// ünïcode ✓ — příliš žluťoučký kůň\nvar s = "日本語 🚀";',
+    'a\tb\r\nc',
+  ];
+
+  it.each(BODIES.map((body) => [JSON.stringify(body).slice(0, 40), body]))('saves then loads %s unchanged', async (_label, body) => {
+    const api = fakeProfile([T1]);
+    const store = storeOver(api);
+    const out = await store.updateItem({ utid: 'u1', alias: 'one', body });
+    expect(out.success).toBe(true);
+    const stored = api.profile.transformers[0].body;
+    expect(stored).toMatch(/^[A-Za-z0-9+/]*={0,2}$/);
+    expect(stored).toBe(enc(body));
+    expect(decode(stored)).toBe(body);
+    // and the store's own re-read hands the same stored text back to the page
+    expect(decode(store.getByUtid('u1').body)).toBe(body);
+  });
+});
