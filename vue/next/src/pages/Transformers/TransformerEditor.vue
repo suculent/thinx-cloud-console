@@ -55,6 +55,11 @@ export default {
       error: null,
     };
   },
+  computed: {
+    // The getter is a lookup function: this.getByUtid(utid). (mapState under methods: would hand
+    // back the function itself, not the transformer.)
+    ...mapState(useTransformersStore, ['getByUtid']),
+  },
   created() {
     this.loadTransformer();
   },
@@ -71,7 +76,6 @@ export default {
     }
   },
   methods: {
-    ...mapState(useTransformersStore, { getByUtid: 'getByUtid' }),
     ...mapActions(useTransformersStore, { fetchItems: 'fetchItems', updateItem: 'updateItem' }),
     async loadTransformer() {
       this.loaded = false;
