@@ -6,11 +6,14 @@
 //   - the ten D-01 names carry the D-01 versions
 //   - the seven Phase-3 names carry their research pins (03-RESEARCH.md "New in Phase 3")
 //   - vitest carries its Phase-4 pin (04-RESEARCH.md "Package Legitimacy Audit", T-04-SC)
+//   - the four Phase-5 names carry their research pins (05-03, T-05-SC): dayjs, d3-color and the
+//     two amCharts packages (geodata is 4.1.32, never the too-new 4.1.33)
+//   - moment is absent (D-04: dayjs replaces it)
 //   - glyphicons-halflings and vue-jwt-decode are absent (D3-13, F9; both SUS no-repository)
 //   - @vitejs/plugin-legacy is absent (ESM only; its inline scripts violate the prod CSP)
 //   - "type" is "module" and engines.node is ">=22.13"
 //   - no prepare / postinstall script (a prepare script runs on every yarn install)
-//   - yarn.lock resolves each of the eighteen to exactly its pin
+//   - yarn.lock resolves each of the twenty-two to exactly its pin
 //
 // Node built-ins only. Exit 0 on a full pass, 1 on the first failure.
 
@@ -49,8 +52,17 @@ const P4 = {
   vitest: '5.1.2',
 };
 
+// Phase 5 (05-03, T-05-SC): relative time + the device map, behind the blocking legitimacy
+// checkpoint. geodata is 4.1.32 on purpose: 4.1.33 (2026-12-07) was flagged too-new.
+const P5 = {
+  dayjs: '1.11.23',
+  'd3-color': '3.1.0',
+  '@amcharts/amcharts4': '4.10.40',
+  '@amcharts/amcharts4-geodata': '4.1.32',
+};
+
 // Every pin that must resolve exactly in package.json and yarn.lock.
-const PINNED = Object.assign({}, D01, P3, P4);
+const PINNED = Object.assign({}, D01, P3, P4, P5);
 
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 const lock = fs.readFileSync(path.join(ROOT, 'yarn.lock'), 'utf8');
@@ -89,6 +101,17 @@ check('vitest is declared at its Phase-4 pin', () => {
   Object.keys(P4).forEach((name) => {
     assert.strictEqual(specs[name], P4[name], `${name}: expected ${P4[name]}, found ${specs[name]}`);
   });
+});
+
+check('the four Phase-5 names are declared at their research pins', () => {
+  Object.keys(P5).forEach((name) => {
+    assert.strictEqual(specs[name], P5[name], `${name}: expected ${P5[name]}, found ${specs[name]}`);
+  });
+});
+
+check('moment is absent (D-04: dayjs replaces it)', () => {
+  assert.ok(!('moment' in specs), 'moment must not be a dependency');
+  assert.ok(!/^"?moment@/m.test(lock), 'moment must not be in yarn.lock');
 });
 
 check('glyphicons-halflings and vue-jwt-decode are absent (D3-13, F9)', () => {
@@ -135,7 +158,7 @@ function lockBlocks(text) {
   return blocks;
 }
 
-check('yarn.lock resolves each of the eighteen to exactly its pin', () => {
+check('yarn.lock resolves each of the twenty-two to exactly its pin', () => {
   const blocks = lockBlocks(lock);
   Object.keys(PINNED).forEach((name) => {
     const spec = `${name}@${PINNED[name]}`;
