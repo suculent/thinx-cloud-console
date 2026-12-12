@@ -122,6 +122,138 @@ describe('API Keys (Vue 3)', function() {
 
   });
 
+  // D-04: the plaintext key a create returns is shown exactly once, in the result dialog, and never
+  // survives it. The keys are synthetic fixtures.
+  describe('the one-time key dialog', function() {
+
+    const KEYS = ['fixture-one-time-key-0001', 'fixture-one-time-key-0002'];
+    const idCount = () => cy.document().then((doc) => doc.querySelectorAll('#apikey-result-modal').length);
+
+    // The first POST hands out KEYS[0], the second KEYS[1]; every POST is recorded for the body check.
+    function stubCreates() {
+      let created = 0;
+      cy.intercept({ method: 'POST', pathname: APIKEY }, (req) => {
+        const api_key = KEYS[created++];
+        req.reply({ statusCode: 200, body: { success: true, response: { api_key, hash: `fixture-hash-new-${created}` } } });
+      }).as('createKey');
+    }
+
+    function createKey(alias) {
+      cy.get('[data-cy=apikey-add]').click();
+      cy.get('#create-apikey-modal').should('be.visible');
+      cy.get('[data-cy=apikey-create-alias]').type(alias);
+      cy.contains('#create-apikey-modal button', 'Create').click();
+    }
+
+    beforeEach(function() {
+      cy.intercept({ method: 'GET', pathname: APIKEY }, ok(TWO)).as('getKeys');
+      stubCreates();
+      cy.visitAppRoute('/app/apikeys', { session: true });
+      cy.wait('@getKeys');
+    });
+
+    it('Should show the created key once in a readonly field, swap the dialogs and reload the list (MGMT-01)', function() {
+      createKey('Build Key');
+
+      cy.wait('@createKey').its('request.body').should('deep.equal', { alias: 'Build Key' });
+      cy.wait('@getKeys');
+      cy.get('#create-apikey-modal').should('not.exist');
+      cy.get('#apikey-result-modal').should('be.visible').and('contain', 'API Key Created').and('contain', 'it will not be shown again');
+      // The value is bound with :model-value; a :value binding would leave this blank.
+      cy.get('[data-cy=apikey-created-value]').should('have.value', KEYS[0]).and('have.attr', 'readonly');
+      cy.get('[data-cy=apikey-created-value]').should('have.length', 1);
+      cy.get('@unstubbed.all').should('have.length', 0);
+    });
+
+    it('Should leave exactly one result dialog and one key field in the DOM after creating twice (MGMT-01)', function() {
+      createKey('First Key');
+      cy.get('[data-cy=apikey-created-value]').should('have.value', KEYS[0]);
+      idCount().should('equal', 1);
+      cy.contains('#apikey-result-modal button', 'Close').click();
+      cy.get('#apikey-result-modal').should('not.exist');
+
+      // The alias input is reset, not carried into the next dialog.
+      cy.get('[data-cy=apikey-add]').click();
+      cy.get('[data-cy=apikey-create-alias]').should('have.value', '');
+      cy.get('[data-cy=apikey-create-alias]').type('Second Key');
+      cy.contains('#create-apikey-modal button', 'Create').click();
+
+      cy.wait('@createKey');
+      cy.get('[data-cy=apikey-created-value]').should('have.value', KEYS[1]);
+      cy.get('[data-cy=apikey-created-value]').should('have.length', 1);
+      idCount().should('equal', 1);
+      cy.document().then((doc) => {
+        // Only the second key is in the page: the first one did not outlive its dialog.
+        expect(doc.body.innerHTML).to.contain(KEYS[1]).and.not.contain(KEYS[0]);
+      });
+      cy.get('@createKey.all').should('have.length', 2);
+      cy.get('@unstubbed.all').should('have.length', 0);
+    });
+
+    it('Should copy the key with the 2 second toast (MGMT-01)', function() {
+      cy.window().then((win) => {
+        cy.stub(win.navigator.clipboard, 'writeText').as('writeText').resolves();
+      });
+      createKey('Build Key');
+      cy.get('[data-cy=apikey-created-value]').should('have.value', KEYS[0]);
+
+      cy.get('[data-cy=apikey-copy]').click();
+      cy.get('@writeText').should('have.been.calledOnceWithExactly', KEYS[0]);
+      cy.get('.toast.show').should('have.length', 1).and('contain.text', 'Copied to clipboard');
+      // The key is never put in the toast.
+      cy.get('.toast').should('not.contain.text', KEYS[0]);
+      // copied() lasts 2000 ms, not the 10 s default.
+      cy.get('.toast', { timeout: 6000 }).should('not.exist');
+    });
+
+    it('Should drop the key from the DOM and from storage when the dialog closes (T-05-06)', function() {
+      createKey('Build Key');
+      cy.get('[data-cy=apikey-created-value]').should('have.value', KEYS[0]);
+      cy.contains('#apikey-result-modal button', 'Close').click();
+
+      cy.get('#apikey-result-modal').should('not.exist');
+      cy.get('[data-cy=apikey-created-value]').should('not.exist');
+      cy.document().then((doc) => {
+        expect(doc.body.innerHTML).not.to.contain(KEYS[0]);
+      });
+      cy.window().then((win) => {
+        expect(JSON.stringify(win.localStorage)).not.to.contain(KEYS[0]);
+        expect(JSON.stringify(win.sessionStorage)).not.to.contain(KEYS[0]);
+      });
+      // The list shows only the stubbed rows; the new key was never listed.
+      cy.get('[data-cy=apikeys-table]').should('not.contain.text', KEYS[0]);
+    });
+
+    it('Should drop the key when the dialog is dismissed from its header control (T-05-06)', function() {
+      createKey('Build Key');
+      cy.get('[data-cy=apikey-created-value]').should('have.value', KEYS[0]);
+      cy.get('#apikey-result-modal .btn-close').click();
+
+      cy.get('#apikey-result-modal').should('not.exist');
+      cy.document().then((doc) => {
+        expect(doc.body.innerHTML).not.to.contain(KEYS[0]);
+      });
+    });
+
+    it('Should keep the create dialog open and show the failure when the create is refused (MGMT-01)', function() {
+      cy.intercept({ method: 'POST', pathname: APIKEY }, { statusCode: 400, body: { success: false, response: 'set_api_key_failed' } }).as('createKeyRefused');
+      createKey('Build Key');
+
+      cy.wait('@createKeyRefused').its('request.body').should('deep.equal', { alias: 'Build Key' });
+      cy.get('[data-cy=apikeys-error]').should('contain', 'Failed to create API key.');
+      cy.get('#create-apikey-modal').should('be.visible');
+      cy.get('#apikey-result-modal').should('not.exist');
+      cy.get('[data-cy=apikey-created-value]').should('not.exist');
+      // The alias stays for a retry.
+      cy.get('[data-cy=apikey-create-alias]').should('have.value', 'Build Key');
+      // The alert sits behind the open modal's backdrop; dispatch the click straight to the close control.
+      cy.get('[data-cy=apikeys-error] .btn-close').click({ force: true });
+      cy.get('[data-cy=apikeys-error]').should('not.exist');
+      cy.get('@unstubbed.all').should('have.length', 0);
+    });
+
+  });
+
   describe('when the list cannot be loaded', function() {
 
     it('Should show the load error and render no table (MGMT-01)', function() {
