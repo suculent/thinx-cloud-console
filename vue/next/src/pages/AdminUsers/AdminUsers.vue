@@ -143,6 +143,9 @@ export default {
       // /app remounts the Header to refetch (48.1-REVIEW WR-01). Reset BEFORE the impersonated
       // read; a failed read leaves {} and the guard/Sidebar fail closed until the Header retries.
       this.saveProfile({});
+      // The admin's user directory (every account's username, email and owner id) is the admin's
+      // alone: drop it so it cannot sit in memory through the impersonated session or past the Exit.
+      useAdminStore().$patch({ users: [] });
       try {
         await this.fetchProfile();
       } catch (_e) {
