@@ -16,5 +16,8 @@ yarn.lock
 settings.json
 # Vitest cache (Phase 4 logic-spec harness, vue/next)
 vue/next/.vitest/
+# Cypress run artifacts (Phase 5 oracle/own specs, vue/next)
+vue/next/cypress/screenshots
+vue/next/cypress/videos
 # Nightshift plan artifacts (keep out of version control)
 .nightshift-plan
