@@ -226,6 +226,16 @@ jobs:
               echo "oracle_vue_next: no Vue 3 oracle specs yet, nothing to run"
             fi
 
+      # Phase 5 (D-07) gate: the shared Vue 2 oracle specs for the ported fleet pages, run unmodified
+      # against the Vue 3 app. This step turns green only once ALL Phase-5 pages land (05-10); it is
+      # the phase gate, intentionally red mid-phase on the feature branch. build-log-search.spec.js
+      # is excluded: it needs the Phase 6 History page.
+      - run:
+          name: Run the shared Phase-5 oracle specs on Vue 3
+          command: |
+            cd vue/next
+            bash scripts/run-oracle.sh --spec '../cypress/integration/repositories.spec.js,../cypress/integration/rsakeys.spec.js,../cypress/integration/enviros.spec.js,../cypress/integration/devices.spec.js,../cypress/integration/device-detail.spec.js,../cypress/integration/device-map.spec.js,../cypress/integration/deep-link.spec.js' --config video=false
+
       - store_artifacts:
           name: Collect screenshots
           path: ./vue/next/cypress/screenshots
