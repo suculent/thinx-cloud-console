@@ -277,7 +277,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8
 | 2. Toolchain & Dark Delivery Skeleton | v2.0 | 4/4 | Complete    | 2026-12-09 |
 | 3. Shell, Auth & UI Primitive Layer | v2.0 | 9/9 | Complete    | 2026-12-10 |
 | 4. Pinia Stores & Ported Logic Tests | v2.0 | 6/6 | Complete    | 2026-12-11 |
-| 5. Fleet Management Views | v2.0 | 0/TBD | Not started | - |
+| 5. Fleet Management Views | v2.0 | 10/10 | Complete    | 2026-12-12 |
 | 6. History, Account, Transformers & Dashboard Views | v2.0 | 0/TBD | Not started | - |
 | 7. Parity Sweep & Hardening | v2.0 | 0/TBD | Not started | - |
 | 8. Cutover & Retirement | v2.0 | 0/TBD | Not started | - |

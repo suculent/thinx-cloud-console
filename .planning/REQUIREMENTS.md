@@ -55,17 +55,17 @@
 
 ### Device management (DEV)
 
-- [ ] **DEV-01**: The Devices list is at parity: category filter, sort, search, grid/list toggle, per-row + bulk Revoke/Transfer/Push-Config/Build, with destructive bulk actions guarded by `useConfirm()` and selection-prune preserved.
-- [ ] **DEV-02**: The Device Detail page (`/app/device/:udid`) is at parity: metadata, repository, build history, enviros, transformer assignment, logs, actions, confirm-on-leave, and relative times via dayjs.
-- [ ] **DEV-03**: The Build-Log dialog is at parity.
+- [x] **DEV-01**: The Devices list is at parity: category filter, sort, search, grid/list toggle, per-row + bulk Revoke/Transfer/Push-Config/Build, with destructive bulk actions guarded by `useConfirm()` and selection-prune preserved.
+- [x] **DEV-02**: The Device Detail page (`/app/device/:udid`) is at parity: metadata, repository, build history, enviros, transformer assignment, logs, actions, confirm-on-leave, and relative times via dayjs.
+- [x] **DEV-03**: The Build-Log dialog is at parity.
 
 ### Management CRUD pages (MGMT)
 
-- [ ] **MGMT-01**: API Keys page is at parity (list, create with one-time key display modal, revoke).
-- [ ] **MGMT-02**: Repositories page is at parity (auto-alias, duplicate detection, device count, CRUD).
-- [ ] **MGMT-03**: RSA Keys page is at parity (server-side generate, one-time private-key modal, revoke).
-- [ ] **MGMT-04**: Environment Globals page is at parity (CRUD).
-- [ ] **MGMT-05**: Mesh Channels page is at parity (CRUD).
+- [x] **MGMT-01**: API Keys page is at parity (list, create with one-time key display modal, revoke).
+- [x] **MGMT-02**: Repositories page is at parity (auto-alias, duplicate detection, device count, CRUD).
+- [x] **MGMT-03**: RSA Keys page is at parity (server-side generate, one-time private-key modal, revoke).
+- [x] **MGMT-04**: Environment Globals page is at parity (CRUD).
+- [x] **MGMT-05**: Mesh Channels page is at parity (CRUD).
 
 ### Transformers (XFORM)
 
@@ -165,14 +165,14 @@
 | STATE-01 | Phase 4 | Complete |
 | STATE-02 | Phase 4 | Complete |
 | TEST-02 | Phase 4 | Complete |
-| MGMT-01 | Phase 5 | Pending |
-| MGMT-02 | Phase 5 | Pending |
-| MGMT-03 | Phase 5 | Pending |
-| MGMT-04 | Phase 5 | Pending |
-| MGMT-05 | Phase 5 | Pending |
-| DEV-01 | Phase 5 | Pending |
-| DEV-02 | Phase 5 | Pending |
-| DEV-03 | Phase 5 | Pending |
+| MGMT-01 | Phase 5 | Complete |
+| MGMT-02 | Phase 5 | Complete |
+| MGMT-03 | Phase 5 | Complete |
+| MGMT-04 | Phase 5 | Complete |
+| MGMT-05 | Phase 5 | Complete |
+| DEV-01 | Phase 5 | Complete |
+| DEV-02 | Phase 5 | Complete |
+| DEV-03 | Phase 5 | Complete |
 | HIST-01 | Phase 6 | Pending |
 | PROF-01 | Phase 6 | Pending |
 | PROF-02 | Phase 6 | Pending |

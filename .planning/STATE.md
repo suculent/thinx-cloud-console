@@ -2,20 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v2.0
 milestone_name: Vue 3.5 Migration
-current_phase: 05
-current_phase_name: Fleet Management Views
-status: executing
-stopped_at: Phase 04 complete, ready to plan Phase 5
-last_updated: "2026-12-11T22:20:04.255Z"
-last_activity: 2026-12-11
-last_activity_desc: Phase 04 complete, transitioned to Phase 5
-state_head: 4937f683f0c15ba246a2f4cd5ec91f182006a68e
+current_phase: 4
+current_phase_name: Pinia Stores & Ported Logic Tests
+status: verifying
+stopped_at: Phase 05 complete, ready to verify Phase 4
+last_updated: "2026-12-12T13:01:53.720Z"
+last_activity: 2026-12-12
+last_activity_desc: Phase 05 complete, transitioned to Phase 4
+state_head: cab47821f6001bd2109640e35cc33e6e823a04ea
 progress:
   total_phases: 8
-  completed_phases: 4
+  completed_phases: 5
   total_plans: 42
-  completed_plans: 32
-  percent: 50
+  completed_plans: 42
+  percent: 63
 ---
 
 # Project State
@@ -29,17 +29,17 @@ See: `.planning/PROJECT.md` (updated 2026-12-03 after Phase 01)
 
 ## Current Position
 
-Phase: 05 (Fleet Management Views) — READY TO EXECUTE
-Plan: Not started
-Status: Ready to execute
-Last activity: 2026-12-11 — Phase 04 complete, transitioned to Phase 5
+Phase: 4 — Pinia Stores & Ported Logic Tests
+Plan: 6
+Status: Phase complete — ready for verification
+Last activity: 2026-12-12 — Phase 05 complete, transitioned to Phase 4
 
-Progress: [█████░░░░░] 50%
+Progress: [██████░░░░] 63%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 28
+- Total plans completed: 38
 - Average duration: -
 - Total execution time: 0.0 hours
 
@@ -50,6 +50,7 @@ Progress: [█████░░░░░] 50%
 | 01 | 13 | - | - |
 | 3 | 9 | - | - |
 | 04 | 6 | - | - |
+| 05 | 10 | - | - |
 
 *Updated after each plan completion*
 **Per-Plan Metrics:**
@@ -116,7 +117,11 @@ None yet.
 - [Phase 7-8]: Rollback window length (suggested at least 7 days), gluster-file ownership and the browser target are undecided operator calls.
 - [Docs — RESOLVED in Phase 4]: the 14-vs-17 Vuex-module question is settled — 14 modules are registered; "17" counted files in `store/`. Phase 4 ported all 10 remaining modules (4 shipped in Phase 3); the V11 structure gate asserts exactly the 14 `defineStore` ids (plus `build`). REQUIREMENTS.md's 39-vs-50 count wording is still loose but non-blocking.
 - [Phase 5 — Security / UNREG-01]: the admin router guard is bypassable with a mixed-case URL (`/app/ADMIN/users`): `router.js:100,105` use case-sensitive `startsWith('/app'/'/app/admin')` while vue-router matches case-insensitively (no `sensitive: true`). Non-blocking for Phase 4 (UI-only; API enforces admin via `requireAdmin` 403; `admin/users` is a `PagePlaceholder`). INHERITED from Phase 3 (9e3c9d3) and present in the live Vue 2 router (`vue/src/Routes.js:179,184`). Fix WHEN Phase 5 ports the admin pages: decide from `to.matched`/route meta or set `sensitive: true`, and add a mixed-case spec. See 04-SECURITY.md UNREG-01.
-- [Phase 5 — Test coverage / WR-02]: `admin.fetchUsers` sets `users = undefined` on a `{success:true}` empty envelope (faithful to the frozen source, which guards with `|| []` in `AdminUsers.vue`). When the admin page is ported in Phase 5, keep that `|| []` guard and pin it with an empty-success spec case. See 04-REVIEW.md WR-02.
+- [Phase 5 — Security / UNREG-01 — RESOLVED]: fixed in 05-02 — the router guard now decides auth/admin from `to.matched` + route meta (`requiresAuth` on `/app`, `admin` on `admin/users`), not case-sensitive `to.path.startsWith`; `/APP/...` and `/app/ADMIN/...` can no longer skip a gate. `admin-guard.spec.js` adds the mixed-case cases (23/23). Security audit SECURED 17/17, threats_open 0 (05-SECURITY.md).
+- [Phase 6 — Test coverage / WR-02]: `admin.fetchUsers` sets `users = undefined` on a `{success:true}` empty envelope (faithful to the frozen source, which guards with `|| []` in `AdminUsers.vue`). Admin Users is a Phase-6 page (still a PagePlaceholder at Phase-5 exit). When it is ported in Phase 6, keep that `|| []` guard and pin it with an empty-success spec case. See 04-REVIEW.md WR-02.
+- [Phase 5 — COMPLETE 2026-12-12]: all 10 plans shipped; 8 requirements (MGMT-01..05, DEV-01/02/03) Complete. Gates: nyquist VALIDATED (+device-geo.spec.js → 242 vitest/16 files), security SECURED 17/17, UI 24/24, code-review 0 blocker/0 high, verifier PASS 4/4 criteria. 4 new deps (dayjs 1.11.23, d3-color 3.1.0, @amcharts/amcharts4 4.10.40, @amcharts/amcharts4-geodata 4.1.32) installed exact-pinned behind the operator-approved blocking-human checkpoint; pins.cjs P5 enforces them.
+- [Phase 5 → Phase 6 — CI gate]: the `oracle_vue_next` shared-spec CI step stays RED until Phase 6, because 7 of its cases target Phase-6 pages still on `PagePlaceholder` (device-map Dashboard×2; deep-link history audit-row, `/#/`→dashboard redirect, admin-users ×3). All Phase-5 surfaces are green. Nothing is pushed (local commits only); Phase 6 greens the gate before any deploy. Do NOT narrow the gate — let Phase 6 fill the pages.
+- [Phase 5 → Phase 7 — carry-ins (non-blocking, parity-preserved)]: fold into the Phase 7 hardening/parity sweep, each as a `Vue2-Freeze: parity-fix` only if it diverges from frozen: (1) **M-01** List.vue keeps stale internal `selectedItems` after a delete (no datasource-prune watcher) → header "select all" can mis-render + a later tick inflates the Delete(N) count; this is FAITHFUL PARITY — frozen `vue/src/components/List/List.vue` is identical; page-level `selectedUdids` IS pruned. (2) **L-01** DeviceDetail→DeviceDetail (udid param change) reuses the component so the unsaved-transformers `beforeRouteLeave` is skipped; add a `beforeRouteUpdate` mirror (narrow exposure, no in-app direct link). (3) **L-02** Devices `buildDevice`/revoke set `message`/`error` without clearing the other (DeviceDetail clears both). (4) **N-01** dead `countOccurrences()` + stale TODO in List.vue. (5) **Cold-cache Vite flake**: first Device Detail load on a cold cache optimizes `bootstrap-vue-next/.../BFormTags` and reloads once (one Cypress retry; add `optimizeDeps.include` in vite.config.js). (6) **UI nits**: dead `ok-title`/`ok-variant` on the Devices transfer modal (Devices.vue:267); verify the Devices load-failure empty-state-with-error-alert against frozen Devices.vue; the Phase-7 screenshot-diff is the authoritative visual gate (icon-picker overflow, raw `.abc-checkbox` sites). See 05-REVIEW.md, 05-UI-REVIEW.md.
 - [Housekeeping]: `.planning/state.json` is stale (still lists the 11 v1.999 phases). It is per-session, gitignored and regenerated by gsd tooling. v1.999's `.planning/phase-N` directories are still at the planning root; the roadmap analyzer ignores them (no collision with v2.0 phase numbers).
 - [Phase 01 — RESOLVED] The 2026-11-30 HALT (Phase 1 planned against stale b9b0b10; production ff1c41c ships a live amCharts device map) was resolved: re-anchored to ff1c41c, re-planned, executed, deployed (console e934084), and the served-bundle symbol proof confirms the device map is live and the dead libs gone.
 
@@ -143,8 +148,8 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-11T16:04:15.053Z
-Stopped at: Phase 04 complete, ready to plan Phase 5
+Last session: 2026-12-12
+Stopped at: Phase 05 (Fleet Management Views) COMPLETE and verified (PASS 4/4). Autonomous run advancing to Phase 06 (History, Account, Transformers & Dashboard).
 Resume file: None
 
 Phase 01 state:
