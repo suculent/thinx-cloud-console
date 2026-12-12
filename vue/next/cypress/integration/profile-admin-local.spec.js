@@ -119,3 +119,224 @@ describe('Profile tab frame and AdminUsers table (Vue 3)', function() {
   });
 
 });
+
+// Profile Notifications / Avatar / Account bodies and the delete-account teardown (PROF-01, PROF-05,
+// Phase 6 plan 06-04). The shared profile.spec.js proves each happy path once; these cases pin what it
+// cannot reach: the avatar File arriving through b-form-file's model value (the one control that
+// fails silently when read from event.target.files), the exact order of the delete teardown, the
+// one-time GitHub token leaving the DOM, and hostile account strings rendering as inert text.
+describe('Profile notifications, avatar and account (Vue 3)', function() {
+
+  beforeEach(function() {
+    cy.viewport(1536, 754);
+  });
+
+  describe('Avatar model-value path', function() {
+
+    beforeEach(function() {
+      cy.stubThinxApi();
+      cy.visitAppRoute('/app/profile', { session: true });
+      cy.get('[data-cy=tab-avatar]').click();
+    });
+
+    it('Should keep Save Avatar disabled until a file is chosen', function() {
+      cy.get('[data-cy=save-avatar]').should('be.disabled');
+      cy.get('[data-cy=avatar-file]').should('have.attr', 'accept', 'image/jpeg,image/png');
+    });
+
+    it('Should deliver the chosen File to the handler and post exactly its base64', function() {
+      cy.fixture('api/avatar.png', 'base64').then((expected) => {
+        cy.fixture('api/avatar.png', null).as('avatarPng');
+        cy.get('[data-cy=avatar-file]').selectFile('@avatarPng', { force: true });
+        cy.get('[data-cy=save-avatar]').should('not.be.disabled').click();
+        cy.wait('@postProfile').its('request.body').should((body) => {
+          expect(Object.keys(body)).to.deep.eq(['avatar']);
+          expect(body.avatar).to.eq(expected);
+        });
+        cy.get('.alert-success').should('contain', 'Avatar updated.');
+        // The File is consumed: the button is disabled again until another file is chosen.
+        cy.get('[data-cy=save-avatar]').should('be.disabled');
+      });
+    });
+
+    it('Should fall back to the bundled default avatar image when the profile has none', function() {
+      cy.get('[data-cy=avatar-preview]').should('have.attr', 'src').and('match', /default_avatar_sm/);
+    });
+
+  });
+
+  describe('Notifications', function() {
+
+    beforeEach(function() {
+      cy.stubThinxApi();
+      cy.visitAppRoute('/app/profile', { session: true });
+      cy.get('[data-cy=tab-notifications]').click();
+    });
+
+    it('Should keep "all" and the narrower choices mutually exclusive', function() {
+      cy.get('input[data-cy=notif-important]').check({ force: true });
+      cy.get('input[data-cy=notif-info]').check({ force: true });
+      cy.get('input[data-cy=notif-all]').check({ force: true });
+      cy.get('input[data-cy=notif-important]').should('not.be.checked');
+      cy.get('input[data-cy=notif-info]').should('not.be.checked');
+      cy.get('input[data-cy=notif-important]').check({ force: true });
+      cy.get('input[data-cy=notif-all]').should('not.be.checked');
+    });
+
+    it('Should send only the notifications key with the three booleans', function() {
+      cy.get('input[data-cy=notif-important]').check({ force: true });
+      cy.get('[data-cy=save-notifications]').click();
+      cy.wait('@postProfile').its('request.body.info').should((info) => {
+        expect(Object.keys(info)).to.deep.eq(['notifications']);
+        expect(info.notifications).to.deep.eq({ all: false, important: true, info: false });
+      });
+    });
+
+  });
+
+  describe('Account: GitHub token', function() {
+
+    const TOKEN = 'ghp_localspecplaceholdertoken';
+
+    beforeEach(function() {
+      cy.stubThinxApi();
+      cy.visitAppRoute('/app/profile', { session: true });
+      cy.get('[data-cy=tab-account]').click();
+    });
+
+    it('Should clear the token from the DOM after submit and never display it', function() {
+      cy.intercept({ method: 'POST', pathname: '/api/v2/github/token' }, {
+        statusCode: 200,
+        body: { success: true, response: { key_pushed: true, created_key: true, keys_in_use_elsewhere: 0 } },
+      }).as('linkToken');
+      cy.get('[data-cy=github-token]').should('have.attr', 'type', 'password').type(TOKEN, { log: false });
+      cy.get('[data-cy=github-link]').click();
+      cy.wait('@linkToken').its('request.body.token').should('eq', TOKEN);
+      cy.get('[data-cy=github-result]').should('contain', 'GitHub token linked')
+        .and('contain', 'a new RSA key was created and pushed to GitHub');
+      cy.get('[data-cy=github-token]').should('have.value', '');
+      cy.get('[data-cy=github-link]').should('be.disabled');
+      cy.get('body').should('not.contain.text', TOKEN);
+    });
+
+    it('Should map a failure code to the verbatim message and still clear the token', function() {
+      cy.intercept({ method: 'POST', pathname: '/api/v2/github/token' }, {
+        statusCode: 403,
+        body: { success: false, response: 'github_token_missing_scope' },
+      }).as('linkToken');
+      cy.get('[data-cy=github-token]').type(TOKEN, { log: false });
+      cy.get('[data-cy=github-link]').click();
+      cy.wait('@linkToken');
+      cy.get('[data-cy=github-result]').should('have.class', 'alert-danger')
+        .and('contain', 'This token cannot read your SSH keys. Give it admin:public_key (classic) or Git SSH keys: Read and write (fine-grained), then link it again.');
+      cy.get('[data-cy=github-token]').should('have.value', '');
+      cy.get('body').should('not.contain.text', TOKEN);
+    });
+
+    it('Should not echo an unmapped failure code', function() {
+      cy.intercept({ method: 'POST', pathname: '/api/v2/github/token' }, {
+        statusCode: 500,
+        body: { success: false, response: 'some_internal_code' },
+      }).as('linkToken');
+      cy.get('[data-cy=github-token]').type(TOKEN, { log: false });
+      cy.get('[data-cy=github-link]').click();
+      cy.wait('@linkToken');
+      cy.get('[data-cy=github-result]').should('contain', 'Failed to link GitHub token. Please try again.')
+        .and('not.contain', 'some_internal_code');
+    });
+
+  });
+
+  describe('Account: details render as inert text', function() {
+
+    it('Should show a hostile username, email and owner id as literal text', function() {
+      const hostile = '<img src=x onerror="window.__pwned=1">';
+      cy.fixture('api/profile.json').then((profile) => {
+        const copy = JSON.parse(JSON.stringify(profile));
+        copy.response.username = hostile;
+        copy.response.owner = hostile;
+        copy.response.info = Object.assign({}, copy.response.info, { email: hostile });
+        cy.stubThinxApi();
+        cy.intercept({ method: 'GET', pathname: '/api/v2/profile' }, { body: copy }).as('hostileProfile');
+      });
+      cy.visitAppRoute('/app/profile', { session: true });
+      cy.wait('@hostileProfile');
+      cy.get('[data-cy=tab-account]').click();
+      cy.get('[data-cy=pane-account]').should('contain.text', hostile);
+      cy.get('[data-cy=pane-account] img').should('not.exist');
+      cy.window().its('__pwned').should('be.undefined');
+    });
+
+  });
+
+  describe('Delete Account teardown (PROF-05, G7 ordering)', function() {
+
+    let calls;
+    let loggedOut;
+
+    beforeEach(function() {
+      calls = [];
+      loggedOut = false;
+      cy.stubThinxApi();
+      cy.intercept({ method: 'GET', pathname: '/api/v2/logout' }, { statusCode: 200, body: { success: true } }).as('logout');
+      cy.visitAppRoute('/app/profile', { session: true });
+      // Registered after visitApp's stubs so it outranks them. It records every API call in order and
+      // plays the server's part: once the logout request has been made the session cookie is gone, so
+      // a later session-token exchange is refused (otherwise the Login page would bounce back in).
+      cy.intercept({ pathname: /^\/api\/v2\// }, (req) => {
+        const path = new URL(req.url).pathname.replace('/api/v2', '');
+        calls.push({ method: req.method, path, authorized: !!req.headers.authorization });
+        if (req.method === 'GET' && path === '/logout') loggedOut = true;
+        if (loggedOut && req.method === 'POST' && path === '/session/token') {
+          req.reply({ statusCode: 401, body: { success: false, response: 'no_session' } });
+        }
+      });
+      cy.get('[data-cy=tab-account]').click();
+    });
+
+    it('Should send nothing when the confirm is cancelled', function() {
+      cy.get('[data-cy=delete-account]').click();
+      cy.get('#confirm-dialog').should('be.visible').and('contain', 'Delete Account');
+      cy.confirmCancel();
+      cy.hash().should('eq', '#/app/profile');
+      cy.get('@deleteAccount.all').should('have.length', 0);
+      cy.get('@logout.all').should('have.length', 0);
+    });
+
+    it('Should DELETE /user, then log out, then land on /login with no authorized request after', function() {
+      cy.get('[data-cy=delete-account]').click();
+      cy.confirmOk();
+      cy.wait('@deleteAccount').its('request.body').should('have.property', 'owner');
+      cy.wait('@logout');
+      cy.hash().should('eq', '#/login');
+      // Give a stray post-redirect request time to show up before asserting its absence.
+      cy.wait(800).then(() => {
+        const del = calls.findIndex((c) => c.method === 'DELETE' && c.path === '/user');
+        const out = calls.findIndex((c) => c.method === 'GET' && c.path === '/logout');
+        expect(del, 'DELETE /user was made').to.be.greaterThan(-1);
+        expect(out, 'GET /logout was made').to.be.greaterThan(del);
+        const after = calls.slice(out + 1);
+        expect(after.filter((c) => c.authorized), 'authorized requests after logout').to.deep.eq([]);
+        expect(after.filter((c) => c.path === '/profile'), 'profile reads after logout').to.deep.eq([]);
+      });
+      cy.hash().should('eq', '#/login');
+      // The orphaned profile page is gone: nothing of the account is left on screen.
+      cy.get('[data-cy=pane-account]').should('not.exist');
+    });
+
+    it('Should keep the user on the page with an error when the delete is refused, and not log out', function() {
+      cy.intercept({ method: 'DELETE', pathname: '/api/v2/user' }, {
+        statusCode: 403,
+        body: { success: false, response: 'delete_refused' },
+      }).as('refusedDelete');
+      cy.get('[data-cy=delete-account]').click();
+      cy.confirmOk();
+      cy.wait('@refusedDelete');
+      cy.get('.alert-danger').should('exist');
+      cy.hash().should('eq', '#/app/profile');
+      cy.get('@logout.all').should('have.length', 0);
+    });
+
+  });
+
+});
