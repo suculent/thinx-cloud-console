@@ -41,14 +41,55 @@
         </div>
       </AppTab>
 
-      <!-- Notifications Tab: shell only, the body lands in 06-04. -->
+      <!-- Notifications Tab. AppCheckbox delivers the new VALUE to @change (a bare BFormCheckbox would
+           deliver the DOM Event), which is what the frozen mutual-exclusion logic expects. -->
       <AppTab id="notifications" title="Notifications" :title-link-attributes="notificationsTabLink">
-        <div data-cy="pane-notifications"></div>
+        <div data-cy="pane-notifications">
+          <b-form style="max-width:400px" @submit.prevent="saveNotifications">
+            <b-form-group label="Notification preferences">
+              <AppCheckbox v-model="notifForm.all" class="mb-2" data-cy="notif-all" @change="notificationChanged('all', $event)">All notifications</AppCheckbox>
+              <AppCheckbox v-model="notifForm.important" class="mb-2" data-cy="notif-important" @change="notificationChanged('important', $event)">Important notifications only</AppCheckbox>
+              <AppCheckbox v-model="notifForm.info" data-cy="notif-info" @change="notificationChanged('info', $event)">Informational notifications</AppCheckbox>
+            </b-form-group>
+            <b-button type="submit" variant="primary" data-cy="save-notifications" :disabled="saving">
+              {{ saving ? 'Saving...' : 'Save Notifications' }}
+            </b-button>
+          </b-form>
+        </div>
       </AppTab>
 
-      <!-- Avatar Tab: shell only, the body lands in 06-04. -->
+      <!-- Avatar Tab. The b-form-file is handled inline (no wrapper): the chosen File is read from the
+           @update:model-value argument, never from event.target.files, because bootstrap-vue-next does
+           not hand the page a native change Event it can rely on. -->
       <AppTab id="avatar" title="Avatar" :title-link-attributes="avatarTabLink">
-        <div data-cy="pane-avatar"></div>
+        <div data-cy="pane-avatar" style="max-width:400px">
+          <div class="mb-3">
+            <img
+              :src="avatarSrc"
+              class="rounded-circle mb-2"
+              style="width:96px;height:96px;object-fit:cover"
+              alt="Profile avatar"
+              data-cy="avatar-preview"
+            />
+          </div>
+          <b-form-group label="Upload new avatar (JPEG or PNG, max 2 MB)">
+            <b-form-file
+              :model-value="avatarFile"
+              accept="image/jpeg,image/png"
+              data-cy="avatar-file"
+              :disabled="avatarUploading"
+              @update:model-value="onAvatarFileChange"
+            />
+          </b-form-group>
+          <b-button
+            variant="primary"
+            data-cy="save-avatar"
+            :disabled="!avatarB64 || avatarUploading"
+            @click="saveAvatar"
+          >
+            {{ avatarUploading ? 'Uploading...' : 'Save Avatar' }}
+          </b-button>
+        </div>
       </AppTab>
 
       <!-- Account Tab: shell only, the body lands in 06-04. -->
@@ -75,12 +116,16 @@ import { mapState, mapActions } from 'pinia';
 import AppAlert from '@/ui/AppAlert.vue';
 import AppTabs from '@/ui/AppTabs.vue';
 import AppTab from '@/ui/AppTab.vue';
+import AppCheckbox from '@/ui/AppCheckbox.vue';
 import { useProfileStore } from '@/stores/profile.js';
+import { avatarDataUri } from '@/utils/avatar.js';
+// Static import (Vite resolves it to a URL); require() does not exist under Vite.
+import defaultAvatar from '@/assets/thinx/default_avatar_sm.png';
 
 // Options API; the store getter and actions are mapped inside methods:, as in History.
 export default {
   name: 'Profile',
-  components: { AppAlert, AppTabs, AppTab },
+  components: { AppAlert, AppTabs, AppTab, AppCheckbox },
   data() {
     return {
       // Tab-button attributes live in data, never as inline template literals (see the template note).
@@ -105,14 +150,28 @@ export default {
         // device side, so a save nulls it (see saveProfile).
         timezone_abbr: '',
       },
+      notifForm: {
+        all: false,
+        important: false,
+        info: false,
+      },
+      // The chosen File (what b-form-file's model carries) and its base64 payload.
+      avatarFile: null,
+      avatarB64: null,
+      avatarUploading: false,
     };
+  },
+  computed: {
+    avatarSrc() {
+      return avatarDataUri(this.profile && this.profile.avatar) || defaultAvatar;
+    },
   },
   created() {
     this.loadProfile();
   },
   methods: {
     ...mapState(useProfileStore, { getProfile: 'getProfile' }),
-    ...mapActions(useProfileStore, ['fetchProfile', 'updateProfile']),
+    ...mapActions(useProfileStore, ['fetchProfile', 'updateProfile', 'uploadAvatar']),
     // A network failure throws out of fetchProfile (audit W2): show one load error in place of the
     // tabs and a blank form, so nothing stale is saved. A refused reply resolves with the current
     // profile, as before.
@@ -129,6 +188,14 @@ export default {
           // Read `timezone_abbr` (canonical); fall back to the bare `timezone` key for accounts whose
           // only timezone value came from the earlier broken Vue saveProfile path.
           this.form.timezone_abbr = info.timezone_abbr || info.timezone || '';
+          const notif = info.notifications || {};
+          this.notifForm.all = !!notif.all;
+          this.notifForm.important = !!notif.important;
+          this.notifForm.info = !!notif.info;
+          if (this.notifForm.all) {
+            this.notifForm.important = false;
+            this.notifForm.info = false;
+          }
         }
         this.loadFailed = false;
       } catch (e) {
@@ -137,6 +204,9 @@ export default {
         this.form.last_name = '';
         this.form.mobile_phone = '';
         this.form.timezone_abbr = '';
+        this.notifForm.all = false;
+        this.notifForm.important = false;
+        this.notifForm.info = false;
         this.loadFailed = true;
         this.error = null;
       } finally {
@@ -171,6 +241,71 @@ export default {
         this.message = 'Profile updated.';
       } else {
         this.error = (result && result.message) || 'Failed to update profile.';
+      }
+    },
+    notificationChanged(kind, selected) {
+      if (!selected) return;
+      if (kind === 'all') {
+        this.notifForm.important = false;
+        this.notifForm.info = false;
+      } else {
+        this.notifForm.all = false;
+      }
+    },
+    async saveNotifications() {
+      this.saving = true;
+      // Only the notifications key: users/edit merges `info` per key, and a full info snapshot would
+      // revert keys changed elsewhere since load (35 WR-04).
+      let result;
+      try {
+        result = await this.updateProfile({
+          notifications: {
+            all: this.notifForm.all,
+            important: this.notifForm.important,
+            info: this.notifForm.info,
+          },
+        });
+      } finally {
+        this.saving = false;
+      }
+      if (result && result.success) this.message = 'Notification preferences saved.';
+      else this.error = (result && result.message) || 'Failed to save notifications.';
+    },
+    // `value` is b-form-file's model: a File, a File[] (multiple) or null when cleared. It is read
+    // from the handler argument, never from event.target.files.
+    onAvatarFileChange(value) {
+      this.avatarFile = value || null;
+      const file = Array.isArray(value) ? value[0] : value;
+      if (!file) {
+        this.avatarB64 = null;
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const dataUri = e.target.result; // e.g. "data:image/png;base64,AAAA..."
+        const commaIdx = dataUri.indexOf(',');
+        this.avatarB64 = commaIdx !== -1 ? dataUri.substring(commaIdx + 1) : dataUri;
+      };
+      reader.readAsDataURL(file);
+    },
+    async saveAvatar() {
+      if (!this.avatarB64) return;
+      this.avatarUploading = true;
+      let result;
+      try {
+        result = await this.uploadAvatar(this.avatarB64);
+      } finally {
+        this.avatarUploading = false;
+      }
+      if (result && result.success) {
+        // refreshed: false: the avatar was stored but the follow-up read failed (audit W2).
+        if (result.refreshed === false) await this.loadProfile();
+        else this.profile = this.getProfile();
+        this.message = 'Avatar updated.';
+        this.avatarB64 = null;
+        this.avatarFile = null;
+      } else {
+        this.error = (result && result.message) || 'Failed to upload avatar.';
       }
     },
   },
