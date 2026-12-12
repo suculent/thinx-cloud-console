@@ -92,7 +92,7 @@ describe('Session and boot contract (Vue 3)', function() {
     it('Should land an authed deep link on its route and redirect /app/history to the audit tab', function() {
       cy.visitApp('/#/app/history', { session: true });
       cy.location('hash').should('eq', '#/app/history/audit');
-      cy.get('.page-title').should('contain', 'HistoryAudit');
+      cy.get('.page-title').should('contain', 'History');
     });
 
     it('Should render the catch-all for an unknown authed path instead of an empty page', function() {
@@ -159,7 +159,7 @@ describe('Session and boot contract (Vue 3)', function() {
       cy.stubThinxApi({ profile: 'api/profile-admin.json' });
       cy.intercept({ method: 'GET', pathname: '/api/v2/logout' }, { statusCode: 200, body: { success: true } }).as('logout');
       cy.visitApp('/#/app/admin/users', { session: true });
-      cy.get('.page-title').should('contain', 'AdminUsers');
+      cy.get('[data-cy=admin-users-title]').should('contain', 'Users');
       cy.window().then((win) => {
         expect(storeOf(win, 'profile').profile.admin, 'admin profile loaded by the guard').to.equal(true);
         expect(storeOf(win, 'auth').accessToken, 'token before logout').to.be.a('string');
@@ -178,7 +178,7 @@ describe('Session and boot contract (Vue 3)', function() {
       // short-lived token, so the re-hydrate fails and the app lands on /login.
       cy.stubThinxApi({ profile: 'api/profile-admin.json' });
       cy.visitApp('/#/app/admin/users', { session: { expiresInSeconds: 6 } });
-      cy.get('.page-title').should('contain', 'AdminUsers');
+      cy.get('[data-cy=admin-users-title]').should('contain', 'Users');
       cy.hash({ timeout: 15000 }).should('eq', '#/login');
       cy.window().then((win) => {
         expect(storeOf(win, 'auth').accessToken, 'token after expiry').to.equal(null);
@@ -190,7 +190,7 @@ describe('Session and boot contract (Vue 3)', function() {
       cy.stubThinxApi({ profile: 'api/profile-admin.json' });
       cy.intercept({ method: 'GET', pathname: '/api/v2/logout' }, { statusCode: 200, body: { success: true } });
       cy.visitApp('/#/app/admin/users', { session: true });
-      cy.get('.page-title').should('contain', 'AdminUsers');
+      cy.get('[data-cy=admin-users-title]').should('contain', 'Users');
       // guard's admin read (1) + the Header's one-per-Layout-mount read (1). Wait for both so the
       // async Header read cannot race the count under full-suite load.
       cy.wait('@getProfile');
@@ -200,7 +200,7 @@ describe('Session and boot contract (Vue 3)', function() {
       cy.window().then((win) => { win.location.hash = '#/app/dashboard'; });
       cy.get('.page-title').should('contain', 'Dashboard');
       cy.window().then((win) => { win.location.hash = '#/app/admin/users'; });
-      cy.get('.page-title').should('contain', 'AdminUsers');
+      cy.get('[data-cy=admin-users-title]').should('contain', 'Users');
       // Not trusted from the previous account: the reset forced the guard to re-read. Total =
       // initial guard read + Header read (2) + the forced admin re-read (1); the Layout persists
       // across /app/* so the Header is not remounted and does not read again. Wait for the re-read.
@@ -222,7 +222,7 @@ describe('Session and boot contract (Vue 3)', function() {
     it('Should send an authed admin load straight to the admin route (guard read + Header read)', function() {
       cy.stubThinxApi({ profile: 'api/profile-admin.json' });
       cy.visitApp(ADMIN_URL, { session: true });
-      cy.get('.page-title').should('contain', 'AdminUsers');
+      cy.get('[data-cy=admin-users-title]').should('contain', 'Users');
       cy.location('hash').should('eq', ADMIN_URL.slice(1));
       // guard's admin read (1) + the Header's one-per-Layout-mount read (1). Wait for both so the
       // async Header read cannot race the count under full-suite load.

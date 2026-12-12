@@ -167,4 +167,43 @@ describe('Dashboard check-ins timeline (Vue 3, chart.js 4)', function() {
 
   });
 
+  describe('recent widgets render server text inertly (DASH-04, DASH-05)', function() {
+
+    const HOSTILE = '<img src=x onerror="window.__pwned=1"><script>window.__pwned=2</script>';
+
+    it('Should show hostile audit messages and build names as text, never as markup', function() {
+      cy.intercept({ method: 'GET', pathname: API + '/logs/audit' }, {
+        success: true,
+        response: [{ date: '2026-09-18T09:00:00.000Z', message: HOSTILE, flags: ['danger'] }],
+      }).as('getAuditLog');
+      cy.intercept({ method: 'GET', pathname: API + '/logs/build' }, {
+        success: true,
+        response: [{ _id: 'build-h', build_id: 'build-h', udid: 'udid-h', name: HOSTILE, state: 'completed', last_update: '2026-09-18T09:30:00.000Z' }],
+      }).as('getBuildLog');
+      useStats(spread());
+      visit();
+      cy.get('[data-cy=recent-audit] tbody tr').should('have.length', 1).and('contain.text', '<img src=x');
+      cy.get('[data-cy=recent-builds] tbody tr').should('have.length', 1).and('contain.text', '<img src=x');
+      cy.get('[data-cy=recent-audit] img, [data-cy=recent-builds] img, [data-cy=recent-audit] script, [data-cy=recent-builds] script').should('not.exist');
+      cy.window().its('__pwned').should('be.undefined');
+      noViolations();
+    });
+
+    it('Should keep Download inert for a build the API has no artifact for (parity, no new capability)', function() {
+      useStats(spread());
+      // The API answers 200 with a JSON envelope when no artifact exists; the handler logs and stops.
+      cy.intercept({ method: 'POST', pathname: API + '/build/artifacts' }, { success: false, response: 'no artifact' }).as('artifacts');
+      cy.visitApp('/#/app/dashboard', {
+        session: true,
+        onBeforeLoad(win) { cy.spy(win.console, 'error').as('consoleError'); },
+      });
+      cy.get('[data-cy=build-download]').should('have.length', 3).first().click();
+      cy.wait('@artifacts').its('request.body').should('have.all.keys', 'owner', 'udid', 'build_id');
+      // No file is offered: the only console.error is the handler's own "Download failed" line.
+      cy.get('@consoleError').should('have.been.calledWithMatch', 'Download failed:');
+      cy.get('a[download]').should('not.exist');
+    });
+
+  });
+
 });
