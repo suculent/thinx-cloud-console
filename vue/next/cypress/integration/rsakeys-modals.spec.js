@@ -316,6 +316,152 @@ describe('Deploy Keys (Vue 3)', function() {
 
   });
 
+  describe('row and bulk delete', function() {
+
+    const rowDelete = (name) => cy.contains('[data-cy=deploy-key-row]', name).find('[data-cy=key-delete]');
+    const select = (name) => cy.contains('[data-cy=deploy-key-row]', name).find('[data-cy=key-select]').check({ force: true });
+
+    beforeEach(function() {
+      cy.visitAppRoute('/app/rsakeys', { session: true });
+      cy.wait('@getRsakeys');
+      cy.get('[data-cy=deploy-key-row]').should('have.length', 2);
+    });
+
+    it('Should confirm a row delete with Keep key focused and send the filename once on OK (MGMT-03)', function() {
+      cy.intercept({ method: 'GET', pathname: RSAKEY }, { fixture: 'api/rsakeys-after-delete.json' }).as('getRsakeysAfterDelete');
+      rowDelete('Firmware repo key').click();
+
+      cy.get('#confirm-dialog').should('be.visible').and('contain', 'Confirm Delete').and('contain', 'Delete the deploy key "Firmware repo key"? This cannot be undone.');
+      cy.get('#confirm-dialog [data-cy=confirm-cancel]').should('have.text', 'Keep key');
+      cy.get('#confirm-dialog [data-cy=confirm-ok]').should('have.text', 'Delete');
+      cy.get('#confirm-dialog .confirm-cancel-btn').should('be.focused');
+      cy.get('#confirm-dialog .confirm-ok-btn').should('have.class', 'btn-danger');
+      cy.confirmOk();
+
+      cy.wait('@deleteRsakeys').its('request.body').should('deep.equal', { filenames: ['fixture-key-one'] });
+      cy.wait('@getRsakeysAfterDelete');
+      cy.get('[data-cy=deploy-key-row]').should('have.length', 1);
+      cy.get('@deleteRsakeys.all').should('have.length', 1);
+      cy.get('@unstubbed.all').should('have.length', 0);
+    });
+
+    it('Should send nothing when the row delete is cancelled, dismissed with Esc or closed from the header (MGMT-03)', function() {
+      rowDelete('Firmware repo key').click();
+      cy.confirmCancel();
+      cy.get('#confirm-dialog').should('not.exist');
+
+      rowDelete('Firmware repo key').click();
+      cy.get('#confirm-dialog').should('be.visible');
+      cy.get('#confirm-dialog').type('{esc}');
+      cy.get('#confirm-dialog').should('not.exist');
+
+      rowDelete('Firmware repo key').click();
+      cy.get('#confirm-dialog .btn-close').click();
+      cy.get('#confirm-dialog').should('not.exist');
+
+      cy.get('@deleteRsakeys.all').should('have.length', 0);
+      cy.get('[data-cy=deploy-key-row]').should('have.length', 2);
+    });
+
+    it('Should open one confirm for a double click and send one delete (MGMT-03)', function() {
+      rowDelete('Staging key').dblclick();
+      cy.get('#confirm-dialog').should('have.length', 1);
+      cy.confirmOk();
+      cy.wait('@deleteRsakeys').its('request.body').should('deep.equal', { filenames: ['fixture-key-two'] });
+      cy.get('@deleteRsakeys.all').should('have.length', 1);
+    });
+
+    it('Should show a hostile key name as inert text in the confirm body (T-05-07)', function() {
+      const hostile = '<img src=x onerror="window.__pwned=1">';
+      cy.intercept({ method: 'GET', pathname: RSAKEY }, ok([{ name: hostile, fingerprint: 'fp', date: '2026-09-18T10:15:00.000Z', pubkey: 'ssh-rsa FIXTURE-HOSTILE', filename: 'fixture-key-hostile' }])).as('getRsakeysHostile');
+      cy.reload();
+      cy.wait('@getRsakeysHostile');
+      cy.get('[data-cy=key-delete]').click();
+      cy.get('#confirm-dialog').should('contain.text', hostile);
+      cy.get('#confirm-dialog img').should('not.exist');
+      cy.window().its('__pwned').should('be.undefined');
+      cy.confirmCancel();
+    });
+
+    it('Should show the failure and keep the row when the delete is refused (MGMT-03)', function() {
+      cy.intercept({ method: 'DELETE', pathname: RSAKEY }, { statusCode: 500, body: { success: false, response: 'delete_failed' } }).as('deleteRefused');
+      rowDelete('Firmware repo key').click();
+      cy.confirmOk();
+      cy.wait('@deleteRefused');
+      cy.get('[data-cy=keys-error]').should('contain', 'Could not delete the deploy key. Try again.');
+      cy.get('[data-cy=deploy-key-row]').should('have.length', 2);
+      cy.get('[data-cy=key-delete]').first().should('be.enabled');
+    });
+
+    it('Should reload and say the key is gone when the server reports it missing (MGMT-03)', function() {
+      cy.intercept({ method: 'DELETE', pathname: RSAKEY }, { statusCode: 404, body: { success: false, response: [] } }).as('deleteGone');
+      rowDelete('Firmware repo key').click();
+      cy.confirmOk();
+      cy.wait('@deleteGone');
+      cy.get('[data-cy=keys-error]').should('contain', 'This deploy key no longer exists. The list has been refreshed.');
+    });
+
+    it('Should enable bulk delete from the selection and confirm once with Keep keys focused (MGMT-03)', function() {
+      cy.intercept({ method: 'GET', pathname: RSAKEY }, ok([])).as('getRsakeysEmptied');
+      cy.get('[data-cy=key-bulk-delete]').should('be.disabled').and('contain', 'Delete selected');
+      cy.get('[data-cy=key-select]').first().should('have.attr', 'aria-label', 'Select Firmware repo key');
+      select('Firmware repo key');
+      select('Staging key');
+      cy.get('[data-cy=key-bulk-delete]').should('be.enabled').and('contain', 'Delete selected (2)');
+      cy.get('[data-cy=key-bulk-delete]').dblclick();
+
+      cy.get('#confirm-dialog').should('have.length', 1).and('contain', 'Delete 2 deploy keys? This cannot be undone. Repositories that use them stop building');
+      cy.get('#confirm-dialog [data-cy=confirm-cancel]').should('have.text', 'Keep keys');
+      cy.get('#confirm-dialog .confirm-cancel-btn').should('be.focused');
+      cy.confirmOk();
+
+      cy.wait('@deleteRsakeys').its('request.body').should('deep.equal', { filenames: ['fixture-key-one', 'fixture-key-two'] });
+      cy.wait('@getRsakeysEmptied');
+      cy.get('@deleteRsakeys.all').should('have.length', 1);
+      cy.get('table.deploy-keys-table').should('contain', 'No deploy keys yet.');
+      // The toolbar goes with the last row.
+      cy.get('[data-cy=key-bulk-delete]').should('not.exist');
+    });
+
+    it('Should use the singular Keep key for a one-key bulk delete and send nothing on cancel (MGMT-03)', function() {
+      select('Staging key');
+      cy.get('[data-cy=key-bulk-delete]').click();
+      cy.get('#confirm-dialog').should('contain', 'Delete this deploy key? This cannot be undone.');
+      cy.get('#confirm-dialog [data-cy=confirm-cancel]').should('have.text', 'Keep key');
+      cy.get('#confirm-dialog').type('{esc}');
+      cy.get('#confirm-dialog').should('not.exist');
+      cy.get('@deleteRsakeys.all').should('have.length', 0);
+      // The selection stays after a cancel.
+      cy.get('[data-cy=key-bulk-delete]').should('contain', 'Delete selected (1)');
+    });
+
+    it('Should prune the selection to the listed ids after the reload (MGMT-03)', function() {
+      cy.intercept({ method: 'GET', pathname: RSAKEY }, { fixture: 'api/rsakeys-after-delete.json' }).as('getRsakeysAfterDelete');
+      select('Firmware repo key');
+      select('Staging key');
+      cy.get('[data-cy=key-bulk-delete]').should('contain', 'Delete selected (2)');
+      // Deleting one row reloads the list; the deleted key leaves the selection, the other stays.
+      rowDelete('Firmware repo key').click();
+      cy.confirmOk();
+      cy.wait('@deleteRsakeys');
+      cy.wait('@getRsakeysAfterDelete');
+      cy.get('[data-cy=deploy-key-row]').should('have.length', 1);
+      cy.get('[data-cy=key-bulk-delete]').should('contain', 'Delete selected (1)');
+      cy.get('[data-cy=key-select]').should('be.checked');
+    });
+
+    it('Should show the bulk failure and keep the selection when the delete is refused (MGMT-03)', function() {
+      cy.intercept({ method: 'DELETE', pathname: RSAKEY }, { statusCode: 500, body: { success: false, response: 'delete_failed' } }).as('deleteRefused');
+      select('Staging key');
+      cy.get('[data-cy=key-bulk-delete]').click();
+      cy.confirmOk();
+      cy.wait('@deleteRefused');
+      cy.get('[data-cy=keys-error]').should('contain', 'Could not delete the deploy keys. Try again.');
+      cy.get('[data-cy=key-bulk-delete]').should('contain', 'Delete selected (1)');
+    });
+
+  });
+
   describe('the empty and failed states', function() {
 
     it('Should show the empty state when no key exists (MGMT-03)', function() {

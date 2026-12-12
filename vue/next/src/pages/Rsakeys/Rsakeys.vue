@@ -26,6 +26,11 @@
     <AppAlert v-if="error" variant="danger" show dismissible data-cy="keys-error" @dismissed="error = null">{{ error }}</AppAlert>
     <AppAlert v-if="loadFailed" variant="danger" show data-cy="keys-load-error">Could not load deploy keys. Refresh to retry.</AppAlert>
     <p>Deploy keys grant access to private Git repositories. Add the public key to your repository's deploy keys.</p>
+    <div v-if="!loading && !loadFailed && items.length" class="key-toolbar" role="toolbar" aria-label="Selected deploy keys">
+      <b-button size="sm" variant="danger" data-cy="key-bulk-delete" :disabled="!selectedIds.length || bulkDeleting" @click="deleteSelected">
+        <i class="fa fa-trash" aria-hidden="true"></i><span class="key-toolbar__text">{{ bulkLabel }}</span>
+      </b-button>
+    </div>
     <div v-if="loading" role="status">Loading…</div>
     <div v-else-if="!loadFailed" class="table-responsive">
       <table class="table deploy-keys-table">
@@ -35,14 +40,15 @@
         </thead>
         <tbody v-for="item in items" :key="item.id" class="key-group" data-cy="deploy-key-group">
           <tr data-cy="deploy-key-row">
-            <td></td>
+            <td><AppCheckbox v-model="selectedIds" :value="item.id" :aria-label="'Select ' + item.name" :disabled="isDeleting(item)" data-cy="key-select" /></td>
             <td><span class="key-name" dir="auto" :title="item.name" data-cy="key-name">{{ item.name }}</span></td>
             <td class="text-nowrap">{{ formatDate(item.date) }}</td>
             <td class="text-nowrap"><span class="key-fingerprint" title="SHA-256 fingerprint of the public key" data-cy="key-fingerprint">{{ fingerprintText(item.fingerprint) }}</span></td>
             <td class="actions-cell">
-              <IconButton :icon="isShown(item) ? 'fa fa-eye-slash' : 'fa fa-eye'" :label="isShown(item) ? 'Hide key' : 'Show key'" :aria-expanded="String(isShown(item))" :aria-controls="'key-text-' + item.id" :disabled="!hasPubkey(item)" data-cy="key-show" @click="toggleKey(item)" />
-              <IconButton icon="fa fa-copy" label="Copy key" :disabled="!hasPubkey(item)" data-cy="key-copy" @click="copyToClipboard(item.pubkey)" />
-              <IconButton :ref="'rename-' + item.id" icon="fa fa-pencil" label="Rename" data-cy="key-rename" @click="openRename(item)" />
+              <IconButton :icon="isShown(item) ? 'fa fa-eye-slash' : 'fa fa-eye'" :label="isShown(item) ? 'Hide key' : 'Show key'" :aria-expanded="String(isShown(item))" :aria-controls="'key-text-' + item.id" :disabled="isDeleting(item) || !hasPubkey(item)" data-cy="key-show" @click="toggleKey(item)" />
+              <IconButton icon="fa fa-copy" label="Copy key" :disabled="isDeleting(item) || !hasPubkey(item)" data-cy="key-copy" @click="copyToClipboard(item.pubkey)" />
+              <IconButton :ref="'rename-' + item.id" icon="fa fa-pencil" label="Rename" :disabled="isDeleting(item)" data-cy="key-rename" @click="openRename(item)" />
+              <IconButton :icon="isDeleting(item) ? 'fa fa-spin fa-circle-o-notch' : 'fa fa-trash'" :label="isDeleting(item) ? 'Deleting…' : 'Delete'" variant="danger" :disabled="isDeleting(item)" data-cy="key-delete" @click="deleteRow(item)" />
             </td>
           </tr>
           <tr v-if="isShown(item)" class="key-detail-row">
@@ -94,7 +100,9 @@
 import { mapState, mapActions } from 'pinia';
 import IconButton from '@/components/IconButton/IconButton.vue';
 import AppAlert from '@/ui/AppAlert.vue';
+import AppCheckbox from '@/ui/AppCheckbox.vue';
 import AppModal from '@/ui/AppModal.vue';
+import { confirm } from '@/ui/confirm.js';
 import { showModal, hideModal } from '@/ui/modal.js';
 import { copied, notify } from '@/ui/notify.js';
 import { useRsakeysStore } from '@/stores/rsakeys.js';
@@ -106,13 +114,15 @@ import { validateKeyName, keyNameMessage, isReservedKeyName } from '@/utils/keyN
 // code and any OpenBao detail are never shown.
 // 45-REVIEW IN-03: the key is gone, so "Try again" would never succeed.
 const GONE_ONE = 'This deploy key no longer exists. The list has been refreshed.';
+const GONE_MANY = 'These deploy keys no longer exist. The list has been refreshed.';
 const KEY_SERVICE_UNAVAILABLE = "Deploy keys can't be created right now, try again later.";
 
 export default {
   name: 'Rsakeys',
-  components: { IconButton, AppAlert, AppModal },
+  components: { IconButton, AppAlert, AppCheckbox, AppModal },
   data() {
     return {
+      selectedIds: [],
       items: [],
       loading: true,
       loadFailed: false,
@@ -122,6 +132,9 @@ export default {
       createServerReason: null,
       createdPubkey: '',
       shownName: '',
+      deletingIds: [],
+      confirming: false,
+      bulkDeleting: false,
       shownIds: [],
       renameTarget: null,
       renameName: '',
@@ -132,6 +145,10 @@ export default {
     };
   },
   computed: {
+    bulkLabel() {
+      if (this.bulkDeleting) return 'Deleting…';
+      return this.selectedIds.length ? 'Delete selected (' + this.selectedIds.length + ')' : 'Delete selected';
+    },
     // Generate form (UI-K09): an empty field only disables Generate; any other refused name is
     // named under the form, and a server invalid_key_name reason replaces it until the name changes.
     createNameValid() { return validateKeyName(this.keyName).ok; },
@@ -169,7 +186,7 @@ export default {
   created() { this.loadData(); },
   methods: {
     ...mapState(useRsakeysStore, { getItems: 'getItems' }),
-    ...mapActions(useRsakeysStore, ['fetchItems', 'createItem', 'renameItem']),
+    ...mapActions(useRsakeysStore, ['fetchItems', 'createItem', 'renameItem', 'deleteItems']),
     // The client check runs first; the server stays the authority, so its invalid_key_name
     // reason is shown under the form and the typed name is kept (KEY-04, D-07).
     async create() {
@@ -217,6 +234,88 @@ export default {
     // Several keys may be open at once; ids are kept in an array.
     toggleKey(item) {
       this.shownIds = this.isShown(item) ? this.shownIds.filter((id) => id !== item.id) : this.shownIds.concat(item.id);
+    },
+    isDeleting(item) { return this.deletingIds.includes(item.id); },
+    // Per-row delete (UI-K10, D-11): a named confirmation with the cancel button focused;
+    // `confirming` makes every Delete a no-op while a dialog is open and `deletingIds` keeps one
+    // click one request. The name is passed as plain text, never HTML. confirm() resolves false on
+    // Esc, the backdrop and the header X, and never rejects.
+    async deleteRow(item) {
+      if (this.confirming || this.isDeleting(item)) return;
+      this.confirming = true;
+      let confirmed = false;
+      try {
+        confirmed = await confirm(
+          'Delete the deploy key "' + item.name + '"? This cannot be undone. Repositories that use it stop building until a new key is generated and added to the Git host.',
+          { title: 'Confirm Delete', okVariant: 'danger', okTitle: 'Delete', cancelTitle: 'Keep key', autoFocusButton: 'cancel', bodyClass: 'text-break' },
+        );
+      } catch (e) {
+        confirmed = false;
+      } finally {
+        this.confirming = false;
+      }
+      if (!confirmed || this.isDeleting(item)) return;
+      this.deletingIds.push(item.id);
+      this.error = null;
+      try {
+        const result = await this.deleteItems([item.filename]);
+        if (this.keysGone(result)) { await this.reloadGone(GONE_ONE); return; }
+        if (!result || !result.success) { this.error = 'Could not delete the deploy key. Try again.'; return; }
+        await this.loadData();
+      } catch (e) {
+        this.error = 'Could not delete the deploy key. Try again.';
+      } finally {
+        this.deletingIds = this.deletingIds.filter((id) => id !== item.id);
+      }
+    },
+    // Bulk delete (UI-K11, D-11): the same confirmation options and single-shot guard as a row; a
+    // key whose own delete is already in flight is not sent a second time.
+    async deleteSelected() {
+      if (this.confirming || this.bulkDeleting) return;
+      const selected = this.selectedIds.map((id) => this.items.find((item) => item.id === id)).filter((item) => item && !this.isDeleting(item));
+      if (!selected.length) return;
+      // Deletion removes the key pair on disk and cannot be undone (35 WR-06).
+      const one = selected.length === 1;
+      const count = one ? 'this deploy key' : selected.length + ' deploy keys';
+      this.confirming = true;
+      let confirmed = false;
+      try {
+        confirmed = await confirm(
+          'Delete ' + count + '? This cannot be undone. Repositories that use ' + (one ? 'it' : 'them') + ' stop building until a new key is generated and added to the Git host.',
+          { title: 'Confirm Delete', okVariant: 'danger', okTitle: 'Delete', cancelTitle: one ? 'Keep key' : 'Keep keys', autoFocusButton: 'cancel', bodyClass: 'text-break' },
+        );
+      } catch (e) {
+        confirmed = false;
+      } finally {
+        this.confirming = false;
+      }
+      if (!confirmed || this.bulkDeleting) return;
+      const ids = selected.map((item) => item.id).filter((id) => !this.deletingIds.includes(id));
+      if (!ids.length) return;
+      this.bulkDeleting = true;
+      this.deletingIds = this.deletingIds.concat(ids);
+      this.error = null;
+      try {
+        const result = await this.deleteItems(selected.filter((item) => ids.includes(item.id)).map((item) => item.filename));
+        if (this.keysGone(result)) {
+          this.selectedIds = this.selectedIds.filter((id) => !ids.includes(id));
+          await this.reloadGone(ids.length === 1 ? GONE_ONE : GONE_MANY);
+          return;
+        }
+        if (!result || !result.success) { this.error = 'Could not delete the deploy keys. Try again.'; return; }
+        this.selectedIds = [];
+        await this.loadData();
+      } catch (e) {
+        this.error = 'Could not delete the deploy keys. Try again.';
+      } finally {
+        this.bulkDeleting = false;
+        this.deletingIds = this.deletingIds.filter((id) => !ids.includes(id));
+      }
+    },
+    // A revoke answered success:false with an empty list: none of the keys exists any more (deleted
+    // elsewhere). Anything else (no body, a thrown request) may be transient.
+    keysGone(result) {
+      return !!result && result.success === false && Array.isArray(result.response) && result.response.length === 0;
     },
     // Rename (KEY-04, D-10): prefilled with the displayed name; feedback from an earlier dialog is
     // cleared.
@@ -314,8 +413,8 @@ export default {
     hasPubkey(item) { return typeof item.pubkey === 'string' && item.pubkey.length > 0; },
     fingerprintText(value) { return typeof value === 'string' && value ? value : '—'; },
     // A failed load clears everything behind one non-dismissible alert (UI-K12); a successful one
-    // prunes the open keys to listed ids (UI-K13). Only the first load shows Loading… (`loading`
-    // starts true); a reload after a generate refreshes the rows in place.
+    // prunes the selection and the open keys to listed ids (UI-K13). Only the first load shows Loading… (`loading`
+    // starts true); a reload after a generate, rename or delete refreshes the rows in place.
     async loadData() {
       try {
         await this.fetchItems();
@@ -323,9 +422,11 @@ export default {
         const listed = items.map((item) => item.id);
         this.items = items;
         this.loadFailed = false;
+        this.selectedIds = this.selectedIds.filter((id) => listed.includes(id));
         this.shownIds = this.shownIds.filter((id) => listed.includes(id));
       } catch (e) {
         this.items = [];
+        this.selectedIds = [];
         this.shownIds = [];
         this.loadFailed = true;
         this.error = null;
