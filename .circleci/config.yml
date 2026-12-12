@@ -236,6 +236,16 @@ jobs:
             cd vue/next
             bash scripts/run-oracle.sh --spec '../cypress/integration/repositories.spec.js,../cypress/integration/rsakeys.spec.js,../cypress/integration/enviros.spec.js,../cypress/integration/devices.spec.js,../cypress/integration/device-detail.spec.js,../cypress/integration/device-map.spec.js,../cypress/integration/deep-link.spec.js' --config video=false
 
+      # Phase 6 (D-08) gate: the shared Vue 2 oracle specs for the four Phase-6 pages (History,
+      # Profile, Admin, Transformers) and the Dashboard, run unmodified against the Vue 3 app.
+      # Intentionally red mid-phase on the feature branch; green only once all Phase-6 pages land
+      # (06-10). build-log-search.spec.js stays excluded (the shared build-log dialog shipped in Phase 5).
+      - run:
+          name: Run the shared Phase-6 oracle specs on Vue 3
+          command: |
+            cd vue/next
+            bash scripts/run-oracle.sh --spec '../cypress/integration/history.spec.js,../cypress/integration/profile.spec.js,../cypress/integration/admin.spec.js,../cypress/integration/transformers.spec.js,../cypress/integration/dashboard.spec.js' --config video=false
+
       - store_artifacts:
           name: Collect screenshots
           path: ./vue/next/cypress/screenshots
