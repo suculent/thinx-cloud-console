@@ -20,7 +20,7 @@
           </tr>
         </thead>
         <tbody>
-          <tr v-for="user in users" :key="user.owner" data-cy="user-row">
+          <tr v-for="user in pagedUsers" :key="user.owner" data-cy="user-row">
             <td>{{ user.username }}</td>
             <td>{{ user.email }}</td>
             <td>
@@ -29,14 +29,22 @@
             </td>
             <td>{{ formatDate(user.last_login) }}</td>
             <td>{{ user.device_count }}</td>
-            <!-- Revoke / Impersonate land in 06-05; the tracer renders the rows only. -->
-            <td></td>
+            <td>
+              <b-button size="sm" variant="danger" class="me-1" data-cy="session-revoke" @click="confirmRevoke(user)">Revoke</b-button>
+              <b-button v-if="!user.admin" size="sm" variant="warning" data-cy="impersonate" @click="confirmImpersonate(user)">Impersonate</b-button>
+            </td>
           </tr>
           <tr v-if="users.length === 0">
             <td colspan="6" class="text-center text-muted">No users.</td>
           </tr>
         </tbody>
       </table>
+
+      <div class="d-flex align-items-center">
+        <b-button size="sm" data-cy="page-prev" :disabled="page === 1" @click="page = page - 1">Prev</b-button>
+        <span class="mx-2" data-cy="page-indicator">Page {{ page }} / {{ totalPages }}</span>
+        <b-button size="sm" data-cy="page-next" :disabled="page >= totalPages" @click="page = page + 1">Next</b-button>
+      </div>
     </div>
   </div>
 </template>
@@ -44,10 +52,11 @@
 <script>
 import { mapState, mapActions } from 'pinia';
 import AppAlert from '@/ui/AppAlert.vue';
+import { confirm } from '@/ui/confirm.js';
 import { useAdminStore } from '@/stores/admin.js';
 
-// Options API; the store getter and action are mapped inside methods:, as in History. Client-side
-// pagination, session revoke and impersonation are added by 06-05.
+// Options API; the store getter and actions are mapped inside methods:, as in History. Client-side
+// pagination (pageSize 20), session revoke and impersonation at strict parity with the Vue 2 page.
 export default {
   name: 'AdminUsers',
   components: { AppAlert },
@@ -56,12 +65,19 @@ export default {
       loading: true,
       error: '',
       message: '',
+      page: 1,
+      pageSize: 20,
     };
   },
   computed: {
     // Phase-4 WR-02 guard: fetchUsers stores result.response as is, so an empty `{success: true}`
     // envelope leaves the store list undefined. `|| []` renders zero rows instead of crashing.
     users() { return this.getUsers() || []; },
+    totalPages() { return Math.max(1, Math.ceil(this.users.length / this.pageSize)); },
+    pagedUsers() {
+      const start = (this.page - 1) * this.pageSize;
+      return this.users.slice(start, start + this.pageSize);
+    },
   },
   async created() {
     try {
@@ -74,10 +90,40 @@ export default {
   },
   methods: {
     ...mapState(useAdminStore, { getUsers: 'getUsers' }),
-    ...mapActions(useAdminStore, ['fetchUsers']),
+    ...mapActions(useAdminStore, ['fetchUsers', 'revokeSession', 'impersonate']),
     formatDate(ts) {
       if (!ts) return '—';
       try { return new Date(ts).toLocaleString(); } catch (_e) { return String(ts); }
+    },
+    // Destructive: the frozen confirm is never auto-confirmed. Cancel, Esc and the backdrop all
+    // resolve false from confirm(), so nothing is sent. The names go in as plain text.
+    async confirmRevoke(user) {
+      this.error = '';
+      this.message = '';
+      const ok = await confirm(
+        'Force-logout ' + user.username + '? This invalidates all their access and refresh tokens.',
+        { title: 'Revoke Sessions', okVariant: 'danger', okTitle: 'Force logout', size: 'sm' },
+      );
+      if (!ok) return;
+      const result = await this.revokeSession({ owner: user.owner });
+      if (result && result.success) {
+        this.message = 'Sessions revoked for ' + user.username + '.';
+      } else {
+        this.error = (result && result.response && result.response.toString()) || 'Failed to revoke sessions.';
+      }
+    },
+    async confirmImpersonate(user) {
+      this.error = '';
+      this.message = '';
+      const ok = await confirm(
+        'Impersonate ' + user.username + '? You will be logged in as them for 15 minutes; every action is audit-logged.',
+        { title: 'Impersonate User', okVariant: 'warning', okTitle: 'Impersonate', size: 'sm' },
+      );
+      if (!ok) return;
+      const result = await this.impersonate({ owner: user.owner });
+      if (!result || !result.success) {
+        this.error = (result && result.response && result.response.toString()) || 'Failed to impersonate.';
+      }
     },
   },
 };
