@@ -54,6 +54,8 @@ import { mapState, mapActions } from 'pinia';
 import AppAlert from '@/ui/AppAlert.vue';
 import { confirm } from '@/ui/confirm.js';
 import { useAdminStore } from '@/stores/admin.js';
+import { useAuthStore } from '@/stores/auth.js';
+import { useProfileStore } from '@/stores/profile.js';
 
 // Options API; the store getter and actions are mapped inside methods:, as in History. Client-side
 // pagination (pageSize 20), session revoke and impersonation at strict parity with the Vue 2 page.
@@ -91,6 +93,8 @@ export default {
   methods: {
     ...mapState(useAdminStore, { getUsers: 'getUsers' }),
     ...mapActions(useAdminStore, ['fetchUsers', 'revokeSession', 'impersonate']),
+    ...mapActions(useAuthStore, ['persistSession']),
+    ...mapActions(useProfileStore, ['saveProfile', 'fetchProfile']),
     formatDate(ts) {
       if (!ts) return '—';
       try { return new Date(ts).toLocaleString(); } catch (_e) { return String(ts); }
@@ -123,7 +127,28 @@ export default {
       const result = await this.impersonate({ owner: user.owner });
       if (!result || !result.success) {
         this.error = (result && result.response && result.response.toString()) || 'Failed to impersonate.';
+        return;
       }
+      const accessToken = result.response && result.response.access_token;
+      if (!accessToken) {
+        // No identity change at all: the admin session is untouched.
+        this.error = 'Impersonation token missing from server response.';
+        return;
+      }
+      // D-04 identity swap, in this exact order (T-06-08). The minted token lives in memory only
+      // (persistSession scrubs legacy storage); the already-mounted ImpersonationBanner decodes it.
+      this.persistSession({ accessToken, refreshToken: null });
+      // The store must not keep the admin's profile for the impersonated session: the router admin
+      // guard and the Sidebar decide from a non-empty store without a request, and nothing under
+      // /app remounts the Header to refetch (48.1-REVIEW WR-01). Reset BEFORE the impersonated
+      // read; a failed read leaves {} and the guard/Sidebar fail closed until the Header retries.
+      this.saveProfile({});
+      try {
+        await this.fetchProfile();
+      } catch (_e) {
+        // Fails closed; see above.
+      }
+      this.$router.push('/app/dashboard');
     },
   },
 };
