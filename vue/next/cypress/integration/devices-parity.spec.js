@@ -401,6 +401,110 @@ describe('Devices list (Vue 3)', function() {
     });
   });
 
+  describe('the build-log opener (DEV-03)', function() {
+
+    const DETAIL = { method: 'GET', pathname: API + '/logs/build/build-1' };
+    // Build-log dialog titles currently in the document (none is a valid answer, so no cy.get on them).
+    const titles = ($body) => $body.find('.modal-title').filter((i, el) => el.textContent.includes('Build Log'));
+    const noDialog = () => cy.get('body').should(($body) => { expect(titles($body)).to.have.length(0); });
+    const oneDialog = (text) => cy.get('body').should(($body) => {
+      expect(titles($body)).to.have.length(1);
+      if (text) expect(titles($body).text()).to.contain(text);
+    });
+
+    beforeEach(function() {
+      cy.intercept(DETAIL, { fixture: 'api/build-log-detail.json' }).as('buildDetail1');
+      cy.intercept({ method: 'GET', pathname: API + '/logs/build/build-2' }, { fixture: 'api/build-log-detail.json' }).as('buildDetail2');
+      visit();
+    });
+
+    it('Should open the one shared dialog on the device\'s build from the row Log action', function() {
+      noDialog();
+      row('zephyr-01').find('[data-cy=row-log]').click();
+      cy.wait('@buildDetail1');
+      oneDialog('Build Log — build-1');
+      cy.get('[data-cy=full-build-log]').should('contain', '[step 1] compiling module 1 of 120');
+      cy.get('.modal.show [data-cy=build-log-close]').click();
+      noDialog();
+    });
+
+    it('Should open the same dialog from the card Log action on that device\'s build', function() {
+      cy.get('[data-cy=view-grid]').click();
+      cy.contains('[data-cy=device-card]', 'alpha-node').find('[data-cy=card-log]').click();
+      cy.wait('@buildDetail2');
+      oneDialog('Build Log — build-2');
+    });
+
+    it('Should never mount a second dialog, whichever Log action asks and however often', function() {
+      row('zephyr-01').find('[data-cy=row-log]').click();
+      cy.wait('@buildDetail1');
+      oneDialog();
+      cy.get('.modal.show [data-cy=build-log-close]').click();
+      noDialog();
+      // The same build again opens it again (each request counts), still as one dialog.
+      row('zephyr-01').find('[data-cy=row-log]').click();
+      cy.wait('@buildDetail1');
+      oneDialog();
+      cy.get('.modal.show [data-cy=build-log-close]').click();
+      cy.get('[data-cy=view-grid]').click();
+      cy.contains('[data-cy=device-card]', 'alpha-node').find('[data-cy=card-log]').click();
+      cy.wait('@buildDetail2');
+      oneDialog('build-2');
+      cy.get('.modal-dialog').filter(':has([data-cy=full-build-log])').should('have.length', 1);
+      // The page itself holds no dialog markup: the one dialog lives in the header's host.
+      cy.get('.page-title').parent().find('.modal').should('not.exist');
+    });
+
+    it('Should send nothing and stay disabled for a device with no build', function() {
+      row('beta-node').find('[data-cy=row-log]').should('be.disabled').and('have.attr', 'aria-label', 'No build yet').click({ force: true });
+      cy.get('[data-cy=view-grid]').click();
+      cy.contains('[data-cy=device-card]', 'beta-node').find('[data-cy=card-log]').should('be.disabled').click({ force: true });
+      noDialog();
+      cy.get('@buildDetail1.all').should('have.length', 0);
+      cy.get('@buildDetail2.all').should('have.length', 0);
+      cy.get('@unstubbed.all').should('have.length', 0);
+    });
+
+    it('Should prefer the newest listed build, failed ones included, over last_build_id', function() {
+      cy.intercept({ method: 'GET', pathname: API + '/logs/build' }, {
+        statusCode: 200,
+        body: { success: true, response: [{ _id: 'build-9', build_id: 'build-9', udid: 'udid-z', name: 'zephyr-01', state: 'failed', log: [] }] },
+      }).as('newestBuilds');
+      cy.intercept({ method: 'GET', pathname: API + '/logs/build/build-9' }, { fixture: 'api/build-log-detail.json' }).as('buildDetail9');
+      cy.reload();
+      cy.wait('@newestBuilds');
+      row('zephyr-01').find('[data-cy=row-log]').click();
+      cy.wait('@buildDetail9');
+      oneDialog('build-9');
+      cy.get('@buildDetail1.all').should('have.length', 0);
+    });
+
+    it('Should encode a hostile build id in the request and show it as inert text', function() {
+      const hostile = '../x?y=<img src=x onerror="window.__pwned=1">';
+      cy.intercept({ method: 'GET', pathname: API + '/logs/build' }, {
+        statusCode: 200,
+        body: { success: true, response: [{ _id: 'h1', build_id: hostile, udid: 'udid-z', name: 'zephyr-01', state: 'completed', log: [] }] },
+      }).as('hostileBuilds');
+      cy.intercept({ method: 'GET', url: /\/api\/v2\/logs\/build\/.+/ }, { statusCode: 200, body: { success: true, response: { contents: 'ok' } } }).as('hostileDetail');
+      cy.reload();
+      cy.wait('@hostileBuilds');
+      row('zephyr-01').find('[data-cy=row-log]').click();
+      cy.wait('@hostileDetail').its('request.url').should('contain', '..%2Fx%3Fy%3D%3Cimg');
+      oneDialog(hostile);
+      cy.get('.modal.show img[src=x]').should('not.exist');
+      cy.window().its('__pwned').should('be.undefined');
+    });
+
+    it('Should show the dialog\'s own error and keep the page alert clear when the log cannot be loaded', function() {
+      cy.intercept(DETAIL, { statusCode: 500, body: { success: false } }).as('buildDetailFails');
+      row('zephyr-01').find('[data-cy=row-log]').click();
+      cy.wait('@buildDetailFails');
+      cy.get('[data-cy=build-log-error]').should('contain', 'Could not load this build log.');
+      cy.get('.alert-danger').should('have.length', 1);
+      cy.get('[data-cy=devices-error]').should('not.exist');
+    });
+  });
+
   describe('device-sent strings are inert text (T-05-14)', function() {
 
     it('Should render a hostile alias, firmware, status and icon as text and never as markup', function() {
