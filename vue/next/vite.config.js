@@ -31,6 +31,10 @@ export default defineConfig({
   ],
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+    // CodeMirror 6 (D-05, T-06-10): every @codemirror/* package depends on @codemirror/state and
+    // @codemirror/view by caret range, so a split install gives two physical copies and the editor
+    // throws "multiple instances of @codemirror/state" only at runtime. Dedupe collapses both to one.
+    dedupe: ['@codemirror/state', '@codemirror/view'],
   },
   // Bootstrap 5.3.8's own SCSS (and the theme, still on @import / global map-get / lighten() / red() /
   // slash division) triggers exactly these five Sass deprecation categories; Vite would print them on

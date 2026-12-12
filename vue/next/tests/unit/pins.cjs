@@ -8,12 +8,15 @@
 //   - vitest carries its Phase-4 pin (04-RESEARCH.md "Package Legitimacy Audit", T-04-SC)
 //   - the four Phase-5 names carry their research pins (05-03, T-05-SC): dayjs, d3-color and the
 //     two amCharts packages (geodata is 4.1.32, never the too-new 4.1.33)
+//   - the five Phase-6 CodeMirror 6 names carry their research pins (06-06, T-06-SC), and
+//     @codemirror/state + @codemirror/view resolve to a SINGLE version each in yarn.lock (T-06-10:
+//     a split copy throws "multiple instances of @codemirror/state" only at runtime)
 //   - moment is absent (D-04: dayjs replaces it)
 //   - glyphicons-halflings and vue-jwt-decode are absent (D3-13, F9; both SUS no-repository)
 //   - @vitejs/plugin-legacy is absent (ESM only; its inline scripts violate the prod CSP)
 //   - "type" is "module" and engines.node is ">=22.13"
 //   - no prepare / postinstall script (a prepare script runs on every yarn install)
-//   - yarn.lock resolves each of the twenty-two to exactly its pin
+//   - yarn.lock resolves each of the twenty-seven to exactly its pin
 //
 // Node built-ins only. Exit 0 on a full pass, 1 on the first failure.
 
@@ -61,8 +64,18 @@ const P5 = {
   '@amcharts/amcharts4-geodata': '4.1.32',
 };
 
+// Phase 6 (06-06, T-06-SC): the CodeMirror 6 editor surface (hand-rolled, no wrapper), behind the
+// blocking legitimacy checkpoint. Installed --ignore-scripts; runtime dependencies, exact pins.
+const P6 = {
+  '@codemirror/state': '6.7.6',
+  '@codemirror/view': '6.44.3',
+  '@codemirror/commands': '6.11.2',
+  '@codemirror/language': '6.13.1',
+  '@codemirror/lang-javascript': '6.2.5',
+};
+
 // Every pin that must resolve exactly in package.json and yarn.lock.
-const PINNED = Object.assign({}, D01, P3, P4, P5);
+const PINNED = Object.assign({}, D01, P3, P4, P5, P6);
 
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 const lock = fs.readFileSync(path.join(ROOT, 'yarn.lock'), 'utf8');
@@ -106,6 +119,13 @@ check('vitest is declared at its Phase-4 pin', () => {
 check('the four Phase-5 names are declared at their research pins', () => {
   Object.keys(P5).forEach((name) => {
     assert.strictEqual(specs[name], P5[name], `${name}: expected ${P5[name]}, found ${specs[name]}`);
+  });
+});
+
+check('the five Phase-6 CodeMirror 6 names are declared at their research pins, as runtime dependencies', () => {
+  Object.keys(P6).forEach((name) => {
+    assert.strictEqual(specs[name], P6[name], `${name}: expected ${P6[name]}, found ${specs[name]}`);
+    assert.strictEqual((pkg.dependencies || {})[name], P6[name], `${name} must be under dependencies, not devDependencies`);
   });
 });
 
@@ -158,13 +178,33 @@ function lockBlocks(text) {
   return blocks;
 }
 
-check('yarn.lock resolves each of the twenty-two to exactly its pin', () => {
+check('yarn.lock resolves each of the twenty-seven to exactly its pin', () => {
   const blocks = lockBlocks(lock);
   Object.keys(PINNED).forEach((name) => {
     const spec = `${name}@${PINNED[name]}`;
     const block = blocks.find((b) => b.header.includes(spec));
     assert.ok(block, `yarn.lock has no entry for ${spec}`);
     assert.strictEqual(block.version, PINNED[name], `${spec} resolves to ${block.version}`);
+  });
+});
+
+// T-06-10: every @codemirror/* package depends on @codemirror/state and @codemirror/view by caret
+// range. If yarn.lock resolves either to two versions, two physical copies load and CodeMirror throws
+// "multiple instances of @codemirror/state" at editor mount (invisible to unit tests). The
+// vite.config.js resolve.dedupe guards the bundle; this guards the lockfile.
+function lockVersionsOf(blocks, name) {
+  const versions = new Set();
+  blocks.forEach((b) => {
+    if (b.header.some((spec) => spec.startsWith(`${name}@`))) versions.add(b.version);
+  });
+  return [...versions];
+}
+
+check('@codemirror/state and @codemirror/view each resolve to exactly one version in yarn.lock (single copy)', () => {
+  const blocks = lockBlocks(lock);
+  ['@codemirror/state', '@codemirror/view'].forEach((name) => {
+    const versions = lockVersionsOf(blocks, name);
+    assert.deepStrictEqual(versions, [P6[name]], `${name} must resolve to the single version ${P6[name]}, found ${JSON.stringify(versions)}`);
   });
 });
 
