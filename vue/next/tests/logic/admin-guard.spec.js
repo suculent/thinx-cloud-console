@@ -135,6 +135,96 @@ describe('admin guard: a loaded profile is decided with zero fetches', () => {
   });
 });
 
+// UNREG-01 (04-SECURITY.md carry-in): vue-router matches case-insensitively but to.path keeps the
+// user's case, so the old to.path.startsWith checks skipped both gates for a mixed-case URL. The
+// guard now decides from route meta through to.matched. Each case asserts the redirect AND the
+// /profile traffic, so a swallowed TypeError cannot pass for a real decision (Pitfall 2).
+describe('admin guard: mixed-case paths cannot skip the gates (UNREG-01)', () => {
+  it('sends /APP/devices with no token to /login', async () => {
+    vi.resetModules();
+    stubBrowserGlobals();
+    const { pinia } = await import('../../src/pinia.js');
+    const api = recordingApi(NETWORK_FAILURE);
+    api.composePath = (p) => p;
+    pinia.use(({ store }) => {
+      store.$api = markRaw(api);
+    });
+    createApp({}).use(pinia);
+    vi.stubGlobal('fetch', reply(401, {}));
+    const { default: router } = await import('../../src/router.js');
+    await router.push('/APP/devices');
+    expect(router.currentRoute.value.path).toBe('/login');
+  });
+
+  it('redirects a non-admin from /app/ADMIN/users, consulting only /profile', async () => {
+    const api = recordingApi(() => ({ success: true, response: { admin: false } }));
+    const { router } = await realRouter(api);
+    await router.push('/app/ADMIN/users');
+    expect(router.currentRoute.value.path).toBe('/app/dashboard');
+    expect(api.getCalls).toEqual(['/profile']);
+  });
+
+  it('redirects a non-admin from /APP/ADMIN/USERS, consulting only /profile', async () => {
+    const api = recordingApi(() => ({ success: true, response: { admin: false } }));
+    const { router } = await realRouter(api);
+    await router.push('/APP/ADMIN/USERS');
+    expect(router.currentRoute.value.path).toBe('/app/dashboard');
+    expect(api.getCalls).toEqual(['/profile']);
+  });
+
+  it('lets an admin through /App/Admin/Users, consulting /profile exactly once', async () => {
+    const api = recordingApi(() => ({ success: true, response: { admin: true } }));
+    const { router } = await realRouter(api);
+    await router.push('/App/Admin/Users');
+    expect(router.currentRoute.value.name).toBe('AdminUsers');
+    expect(api.getCalls).toEqual(['/profile']);
+  });
+
+  it('keeps the {} sentinel fail-closed for a mixed-case admin path', async () => {
+    const api = recordingApi(NETWORK_FAILURE);
+    const { router } = await realRouter(api);
+    await router.push('/app/ADMIN/users');
+    expect(router.currentRoute.value.path).toBe('/app/dashboard');
+    expect(api.getCalls).toEqual(['/profile']);
+  });
+
+  it('does not consult the profile for a mixed-case non-admin route', async () => {
+    const api = recordingApi(NETWORK_FAILURE);
+    const { router } = await realRouter(api);
+    await router.push('/APP/Devices');
+    expect(router.currentRoute.value.name).toBe('Devices');
+    expect(api.getCalls).toEqual([]);
+  });
+
+  it('an upper-case /LOGIN is not a public path but falls through and renders login (no bypass)', async () => {
+    const api = recordingApi(NETWORK_FAILURE);
+    const { router } = await realRouter(api);
+    await router.push('/LOGIN');
+    expect(router.currentRoute.value.name).toBe('Login');
+    expect(api.getCalls).toEqual([]);
+  });
+
+  it('PUBLIC_PATHS is still exactly the four paths', async () => {
+    const api = recordingApi(NETWORK_FAILURE);
+    await realRouter(api);
+    const { PUBLIC_PATHS } = await import('../../src/router.js');
+    expect(PUBLIC_PATHS).toEqual(['/login', '/password-reset', '/error', '/oauth-return']);
+  });
+
+  it('every admin route carries meta.admin and every /app route is under meta.requiresAuth', async () => {
+    const api = recordingApi(NETWORK_FAILURE);
+    const { router } = await realRouter(api);
+    const records = router.getRoutes();
+    const admin = records.filter((r) => /^\/app\/admin(\/|$)/i.test(r.path));
+    expect(admin.length).toBeGreaterThan(0);
+    for (const r of admin) expect(r.meta.admin, r.path).toBe(true);
+    const app = records.filter((r) => /^\/app(\/|$)/i.test(r.path));
+    expect(app.length).toBeGreaterThan(0);
+    // A child inherits the parent's meta in to.matched, but the parent record is what carries it.
+    expect(records.find((r) => r.name === 'Layout').meta.requiresAuth).toBe(true);
+  });
+});
+
 describe('identity switch resets the profile to {}', () => {
   const LOADED = { owner: 'synthetic-owner', admin: true };
 

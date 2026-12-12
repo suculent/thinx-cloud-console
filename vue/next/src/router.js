@@ -27,7 +27,9 @@ import PasswordReset from './pages/PasswordReset/PasswordReset.vue';
 //
 // The single definition: App.vue imports it from here (Vue 2 kept two copies in sync by hand).
 export const PUBLIC_PATHS = ['/login', '/password-reset', '/error', '/oauth-return'];
-const ADMIN_PATHS = ['/app/admin'];
+// Auth and admin are decided from route meta through to.matched, never from to.path: vue-router
+// matches case-insensitively while to.path keeps the user's case, so a path-prefix check let
+// /APP/devices skip the auth gate and /app/ADMIN/users skip the admin gate (UNREG-01).
 
 const routes = [
   { path: '/login', name: 'Login', component: Login },
@@ -38,6 +40,7 @@ const routes = [
     path: '/app',
     name: 'Layout',
     component: Layout,
+    meta: { requiresAuth: true },
     children: [
       { path: 'dashboard', name: 'Dashboard', component: PagePlaceholder },
       { path: 'devices', name: 'Devices', component: PagePlaceholder },
@@ -60,7 +63,7 @@ const routes = [
       { path: 'enviros', name: 'Environment Globals', component: PagePlaceholder },
       { path: 'channels', name: 'Mesh Channels', component: () => import('@/pages/Channels/Channels.vue') },
       { path: 'profile', name: 'Profile', component: PagePlaceholder },
-      { path: 'admin/users', name: 'AdminUsers', component: PagePlaceholder },
+      { path: 'admin/users', name: 'AdminUsers', component: PagePlaceholder, meta: { admin: true } },
     ],
   },
   // Vue 2's `*` is `/:pathMatch(.*)*` in vue-router 4. `/` lands here too, as it did under `*`,
@@ -97,12 +100,12 @@ async function isAdminSession() {
 
 router.beforeEach(async (to, from, next) => {
   if (PUBLIC_PATHS.includes(to.path)) return next();
-  if (!to.path.startsWith('/app')) return next();
+  if (!to.matched.some(r => r.meta && r.meta.requiresAuth === true)) return next();
   // Called here, never at module top level: the stores need the Api plugin installed in main.js.
   const auth = useAuthStore(pinia);
   const authed = !!auth.accessToken || !!(await auth.hydrateSession());
   if (!authed) return next('/login');
-  if (ADMIN_PATHS.some(p => to.path.startsWith(p))) {
+  if (to.matched.some(r => r.meta && r.meta.admin === true)) {
     if (!(await isAdminSession())) return next('/app/dashboard');
   }
   next();
