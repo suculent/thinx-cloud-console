@@ -222,7 +222,24 @@ Plans:
   2. A user can use the Profile, Avatar, Notifications and Admin tabs and the account-delete flow (with teardown). An admin can use the paginated Admin Users table, revoke sessions and impersonate with the sticky banner, MM:SS countdown and Exit. The Admin tab and nav stay hidden or blocked for non-admins, no worse than Vue 2 (PROF-04's negative case remains unverified at v1.999).
   3. On `/app/transformer/:utid` the CodeMirror 6 editor edits JavaScript with `indentWithTab` and 2-space indent. Opening a transformer does not mark it dirty and a user edit does, leaving with unsaved changes prompts a confirm, and save and load round-trip base64.
   4. The dashboard shows 6 metric cards with today/week/month breakdowns plus Recent Builds and Recent Audit Events widgets, and the Checkins Timeline renders via chart.js 4 and vue-chartjs 5 with a working 7/31/365-day selector and no CSP violation. DASH-04 zip download stays blocked on `OPS-builder-broken` (parity means no worse than Vue 2).
-**Plans**: TBD
+**Plans:** 0/10 complete (06-01..06-10; 6a/6b first, 6c/6d last; waves 1-4)
+**Wave 1**
+- [ ] 06-01-PLAN.md — 6a History tracer (tabs by id) + Phase-6 CI oracle gate [wave 1]
+- [ ] 06-06-PLAN.md — 6c CodeMirror 6 dependency legitimacy checkpoint + resolve.dedupe + pins P6 (autonomous:false) [wave 1]
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 06-02-PLAN.md — 6a History expansion: filter hydration, inline expand, per-table paging [wave 2]
+- [ ] 06-03-PLAN.md — 6b tracer: Profile 5-tab frame + AdminUsers table + route swaps + non-admin block [wave 2]
+- [ ] 06-09-PLAN.md — 6d chart.js 4 + vue-chartjs 5 dependency legitimacy checkpoint + pins P6 (autonomous:false) [wave 2]
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 06-04-PLAN.md — 6b Profile expansion: notifications, avatar (inline b-form-file), account-delete teardown, GitHub token [wave 3]
+- [ ] 06-05-PLAN.md — 6b AdminUsers + impersonation ENTER flow + D-04 no-residue spec [wave 3]
+- [ ] 06-07-PLAN.md — 6c CodeEditor.vue (CM6) + TransformerEditor (base64, confirm-on-leave) + routes [wave 3]
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 06-08-PLAN.md — 6c Transformers list: typed-confirm bulk delete + create modal [wave 4]
+- [ ] 06-10-PLAN.md — 6d Dashboard (Visits) + CheckinsTimeline chart.js-4 rewrite + DASH-04 verbatim-inert [wave 4]
 **UI hint**: yes
 
 **Notes:**
