@@ -92,9 +92,93 @@
         </div>
       </AppTab>
 
-      <!-- Account Tab: shell only, the body lands in 06-04. -->
+      <!-- Account Tab -->
       <AppTab id="account" title="Account" :title-link-attributes="accountTabLink">
-        <div data-cy="pane-account"></div>
+        <div data-cy="pane-account" style="max-width:500px">
+          <b-card title="Account Details" class="mb-3">
+            <table class="table table-sm table-borderless mb-0">
+              <tr><td class="text-muted" style="width:120px">Username</td><td>{{ profile && profile.username }}</td></tr>
+              <tr><td class="text-muted">Email</td><td>{{ profile && profile.info && profile.info.email }}</td></tr>
+              <tr>
+                <td class="text-muted">Owner ID</td>
+                <td>
+                  <div class="d-flex align-items-center" style="gap:6px">
+                    <code style="font-size:11px;word-break:break-all;flex:1;min-width:0">{{ profile && profile.owner }}</code>
+                    <b-button
+                      v-if="profile && profile.owner"
+                      size="sm"
+                      variant="link"
+                      class="p-0"
+                      title="Copy Owner ID to clipboard"
+                      @click="copyToClipboard(profile.owner)"
+                    ><i class="la la-copy"></i></b-button>
+                  </div>
+                </td>
+              </tr>
+            </table>
+          </b-card>
+
+          <!-- GitHub access token linking (#392 / GH-03). The stored token is never returned by the
+               backend and is not part of the /profile payload, so there is no "current value" to
+               display: only the masked input, the link action, and transient feedback after a submit. -->
+          <b-card title="GitHub Access Token" class="mb-3">
+            <p class="mb-2">
+              Link a GitHub
+              <a href="https://github.com/settings/tokens" target="_blank" rel="noopener noreferrer">personal access token</a>
+              so THiNX can add your deploy (RSA) key to your GitHub account. THiNX then clones your private
+              repositories over SSH with that key, so it reaches every repository your GitHub account can read.
+              The token is validated with GitHub, stored securely, and never shown again.
+            </p>
+            <div class="mb-2" data-cy="github-token-scopes">
+              <p class="mb-1">The token needs permission to read and add your SSH keys, and nothing else:</p>
+              <ul class="mb-0">
+                <li>
+                  Classic token:
+                  <a href="https://github.com/settings/tokens/new?scopes=admin:public_key&amp;description=THiNX" target="_blank" rel="noopener noreferrer"><code>admin:public_key</code></a>
+                  (or both <code>read:public_key</code> and <code>write:public_key</code>).
+                </li>
+                <li>
+                  Fine-grained token:
+                  <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">account permission</a>
+                  <strong>Git SSH keys</strong>: Read and write.
+                </li>
+              </ul>
+              <p class="mt-1 mb-0">No <code>repo</code> scope is needed.</p>
+            </div>
+            <b-form @submit.prevent="linkGitHub">
+              <b-form-group
+                label="GitHub access token"
+                description="Re-submitting a new token replaces the stored one."
+              >
+                <b-form-input
+                  v-model="githubForm.token"
+                  type="password"
+                  autocomplete="off"
+                  placeholder="ghp_…"
+                  data-cy="github-token"
+                  :disabled="githubLinking"
+                />
+              </b-form-group>
+              <b-button type="submit" variant="primary" data-cy="github-link" :disabled="githubLinking || !githubForm.token">
+                {{ githubLinking ? 'Validating…' : 'Validate & link' }}
+              </b-button>
+            </b-form>
+            <AppAlert
+              v-if="githubResult"
+              :variant="githubResult.variant"
+              show
+              dismissible
+              class="mt-3 mb-0"
+              data-cy="github-result"
+              @dismissed="githubResult = null"
+            >{{ githubResult.text }}</AppAlert>
+          </b-card>
+
+          <b-card title="Delete Account" border-variant="danger">
+            <p class="text-danger">This action is permanent and cannot be undone. All devices, repositories, and data will be deleted.</p>
+            <b-button variant="danger" data-cy="delete-account" @click="confirmDeleteAccount">Delete My Account</b-button>
+          </b-card>
+        </div>
       </AppTab>
 
       <!-- Admin Tab: visible only to admin users (v-if removes it from the DOM for non-admins, PROF-04). -->
@@ -118,6 +202,9 @@ import AppTabs from '@/ui/AppTabs.vue';
 import AppTab from '@/ui/AppTab.vue';
 import AppCheckbox from '@/ui/AppCheckbox.vue';
 import { useProfileStore } from '@/stores/profile.js';
+import { useAuthStore } from '@/stores/auth.js';
+import { confirm } from '@/ui/confirm.js';
+import { copied } from '@/ui/notify.js';
 import { avatarDataUri } from '@/utils/avatar.js';
 // Static import (Vite resolves it to a URL); require() does not exist under Vite.
 import defaultAvatar from '@/assets/thinx/default_avatar_sm.png';
@@ -159,6 +246,14 @@ export default {
       avatarFile: null,
       avatarB64: null,
       avatarUploading: false,
+      // GitHub access token linking (#392). The token is held only while the user types and is cleared
+      // from component state immediately after a submit, so it is never retained. githubResult is the
+      // post-submit feedback banner.
+      githubForm: {
+        token: '',
+      },
+      githubLinking: false,
+      githubResult: null,
     };
   },
   computed: {
@@ -171,7 +266,8 @@ export default {
   },
   methods: {
     ...mapState(useProfileStore, { getProfile: 'getProfile' }),
-    ...mapActions(useProfileStore, ['fetchProfile', 'updateProfile', 'uploadAvatar']),
+    ...mapActions(useProfileStore, ['fetchProfile', 'updateProfile', 'uploadAvatar', 'deleteAccount', 'linkGitHubToken']),
+    ...mapActions(useAuthStore, { authLogout: 'logout' }),
     // A network failure throws out of fetchProfile (audit W2): show one load error in place of the
     // tabs and a blank form, so nothing stale is saved. A refused reply resolves with the current
     // profile, as before.
@@ -306,6 +402,96 @@ export default {
         this.avatarFile = null;
       } else {
         this.error = (result && result.message) || 'Failed to upload avatar.';
+      }
+    },
+    async linkGitHub() {
+      const token = (this.githubForm.token || '').trim();
+      if (!token) {
+        this.githubResult = { variant: 'danger', text: 'Enter a GitHub access token first.' };
+        return;
+      }
+      this.githubLinking = true;
+      this.githubResult = null;
+      let result;
+      try {
+        result = await this.linkGitHubToken(token);
+      } finally {
+        this.githubLinking = false;
+        // Never retain the token in component state once it has been submitted.
+        this.githubForm.token = '';
+      }
+      if (result && result.success) {
+        // Success payload is { key_pushed, created_key, keys_in_use_elsewhere } (parsed by core/api.js into
+        // result.response). Report whether a key was created vs. reused, and whether the public key
+        // actually reached GitHub. key_pushed:false means the token was stored but the key push failed:
+        // surface that as a warning, not success.
+        const r = result.response || {};
+        const keyPart = r.created_key ? 'a new RSA key was created' : 'your existing RSA key was used';
+        const pushPart = r.key_pushed
+          ? 'and pushed to GitHub'
+          : 'but the public key could not be pushed to GitHub';
+        // keys_in_use_elsewhere: keys GitHub reported as registered on another account or as a
+        // repository deploy key, skipped before the one that was pushed.
+        const skipped = Number(r.keys_in_use_elsewhere) || 0;
+        const skippedPart = skipped > 0
+          ? ' ' + (skipped === 1 ? 'One of your keys is' : skipped + ' of your keys are') +
+            ' already registered on another GitHub account or as a repository deploy key, so ' +
+            (skipped === 1 ? 'it was' : 'they were') + ' skipped.'
+          : '';
+        this.githubResult = {
+          variant: r.key_pushed ? 'success' : 'warning',
+          text: 'GitHub token linked — ' + keyPart + ' ' + pushPart + '.' + skippedPart,
+        };
+      } else {
+        // Failure responses carry a string code in result.response:
+        // 401 github_token_invalid, 403 github_token_missing_scope, 400 missing_token,
+        // invalid_owner, plus the 500s and the 503 key_service_unavailable.
+        const code = result && result.response;
+        const messages = {
+          github_token_invalid: 'GitHub rejected this token. Check that it is valid and not expired, then try again.',
+          github_token_missing_scope: 'This token cannot read your SSH keys. Give it admin:public_key (classic) or Git SSH keys: Read and write (fine-grained), then link it again.',
+          missing_token: 'No token was provided.',
+          invalid_owner: 'Your session is no longer valid. Please sign in again.',
+          token_store_failed: 'The token could not be stored. Please try again.',
+          rsa_key_creation_failed: 'Could not create an RSA key for your account. Please try again.',
+          // Phase 40 D-03: the same sentence as the Deploy Keys page; never the code itself.
+          key_service_unavailable: "Deploy keys can't be created right now, try again later.",
+        };
+        this.githubResult = {
+          variant: 'danger',
+          text: (typeof code === 'string' && messages[code]) || 'Failed to link GitHub token. Please try again.',
+        };
+      }
+    },
+    copyToClipboard(value) {
+      // Async clipboard API with a document.execCommand fallback, plus a toast confirmation
+      // (the Apikeys.vue copy pattern).
+      navigator.clipboard.writeText(value).catch(() => {
+        const el = document.createElement('textarea');
+        el.value = value;
+        document.body.appendChild(el);
+        el.select();
+        document.execCommand('copy');
+        document.body.removeChild(el);
+      });
+      copied();
+    },
+    async confirmDeleteAccount() {
+      const confirmed = await confirm(
+        'Are you absolutely sure? This will permanently delete your account and all associated data.',
+        { title: 'Delete Account', okVariant: 'danger', okTitle: 'Yes, delete my account', size: 'sm' },
+      );
+      if (!confirmed) return;
+      const result = await this.deleteAccount();
+      if (result && result.success) {
+        // G7 fix: the account is gone server-side, so tear down the local session (persisted auth
+        // tokens, store slots, the expiry timer, the profile store) BEFORE routing. Without this the
+        // router guard treats the orphaned page as still logged in (same chokepoint as Header.vue's
+        // logout).
+        await this.authLogout();
+        this.$router.push('/login');
+      } else {
+        this.error = (result && result.message) || 'Failed to delete account.';
       }
     },
   },
