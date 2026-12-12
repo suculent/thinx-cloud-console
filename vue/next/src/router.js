@@ -30,6 +30,9 @@ export const PUBLIC_PATHS = ['/login', '/password-reset', '/error', '/oauth-retu
 // Auth and admin are decided from route meta through to.matched, never from to.path: vue-router
 // matches case-insensitively while to.path keeps the user's case, so a path-prefix check let
 // /APP/devices skip the auth gate and /app/ADMIN/users skip the admin gate (UNREG-01).
+// ADMIN_PATHS is no longer consulted by the guard; it stays verbatim because boot-contract.mjs
+// asserts it, and the admin-guard spec checks every /app/admin* route carries meta.admin instead.
+const ADMIN_PATHS = ['/app/admin'];
 
 const routes = [
   { path: '/login', name: 'Login', component: Login },
@@ -43,10 +46,10 @@ const routes = [
     meta: { requiresAuth: true },
     children: [
       { path: 'dashboard', name: 'Dashboard', component: PagePlaceholder },
-      { path: 'devices', name: 'Devices', component: PagePlaceholder },
-      { path: 'device/:udid', name: 'DeviceDetail', component: PagePlaceholder },
-      { path: 'apikeys', name: 'API Keys', component: PagePlaceholder },
-      { path: 'repositories', name: 'Repositories', component: PagePlaceholder },
+      { path: 'devices', name: 'Devices', component: () => import('@/pages/Devices/Devices.vue') },
+      { path: 'device/:udid', name: 'DeviceDetail', component: () => import('@/pages/Devices/DeviceDetail.vue') },
+      { path: 'apikeys', name: 'API Keys', component: () => import('@/pages/Apikeys/Apikeys.vue') },
+      { path: 'repositories', name: 'Repositories', component: () => import('@/pages/Repositories/Repositories.vue') },
       {
         path: 'history',
         component: RouterView,
@@ -57,10 +60,10 @@ const routes = [
           { path: 'builds', name: 'HistoryBuilds', component: PagePlaceholder },
         ],
       },
-      { path: 'rsakeys', name: 'Deploy Keys', component: PagePlaceholder },
+      { path: 'rsakeys', name: 'Deploy Keys', component: () => import('@/pages/Rsakeys/Rsakeys.vue') },
       { path: 'transformers', name: 'Transformers', component: PagePlaceholder },
       { path: 'transformer/:utid', name: 'TransformerEditor', component: PagePlaceholder },
-      { path: 'enviros', name: 'Environment Globals', component: PagePlaceholder },
+      { path: 'enviros', name: 'Environment Globals', component: () => import('@/pages/Enviros/Enviros.vue') },
       { path: 'channels', name: 'Mesh Channels', component: () => import('@/pages/Channels/Channels.vue') },
       { path: 'profile', name: 'Profile', component: PagePlaceholder },
       { path: 'admin/users', name: 'AdminUsers', component: PagePlaceholder, meta: { admin: true } },
