@@ -21,33 +21,18 @@
 //   * info and unflagged rows keep Bootstrap's own variant rules (the narrow-fix guard). Not held to the
 //     flagged-row bar; they are asserted to be governed by Bootstrap, not by the theme's tr.table-* tint.
 //   * the Flags badges keep the theme's $orange / $red backgrounds (read from --bs-orange / --bs-red,
-//     which Bootstrap compiles from those Sass variables) and $header-color text (read from a
-//     .header-color probe, which the theme compiles from $header-color). Nothing is hardcoded.
+//     which Bootstrap compiles from those Sass variables) and their rendered text must clear AA on that
+//     background (read from the live computed colours). Nothing is hardcoded.
 //
-// Known defects are tracked in KNOWN_DEFECTS below as expected failures that expire: while the defect
-// exists the case asserts it is still below the bar; the moment the theme is fixed the case goes red
-// and tells you to delete the entry. That keeps the finding visible without a permanently red gate.
+// There is no known-defect map any more. The two striped-row failures the first version of this spec
+// surfaced (07-05 F1) were fixed in the theme (07-05-FIX, _overrides.scss resets --bs-table-bg-type on
+// flagged cells), so every case here asserts normally and nothing is silently suppressed.
 //
 // The fail-on-[Vue warn] and securitypolicyviolation hooks (support/e2e.js) run after every test.
 // Run: bash scripts/run-oracle.sh --spec cypress/integration/contrast.spec.js --expose grep='contrast'
 
 const MIN_CONTRAST = 4.5;
 const AUDIT_ROUTE = '/app/history/audit';
-
-// Expected failures (07-05 findings). id -> what is wrong. See 07-05-SUMMARY.md.
-const STRIPE_SHADOW = 'Bootstrap 5.3 paints the odd stripe of a row variant as an opaque pale inset box-shadow '
-  + '(--bs-table-bg-type) above the theme\'s dark cell tint, so the light $header-color text sits on a pale fill. '
-  + 'The even row is fine. The frozen SCSS-parse test cannot see box-shadow.';
-const BADGE_TEXT = 'BS 5.3 .text-bg-* sets color with !important (white here), which beats the theme\'s '
-  + '.badge { color: $header-color }; _overrides.scss only re-points .text-bg-light and .text-bg-secondary. '
-  + 'The frozen guard read the .badge rule, not the rendered badge. Readability is fine: white on $red is 5.01:1, '
-  + 'black on $orange is 8.53:1. Only the "$header-color text" identity differs.';
-const KNOWN_DEFECTS = {
-  'table-danger odd': STRIPE_SHADOW,
-  'table-warning odd': STRIPE_SHADOW,
-  'badge text danger odd': BADGE_TEXT,
-  'badge text warning odd': BADGE_TEXT,
-};
 
 // ------------------------------------------------------------------ colour maths
 
@@ -196,15 +181,9 @@ function textContrast(el) {
   return { ratio: contrast(text, bg), text, bg };
 }
 
-// A case with an entry in KNOWN_DEFECTS must still be below the bar (an expected failure); any other
-// case must clear it. A defect that has been fixed fails loudly so the entry gets deleted.
+// Every case must clear the bar; there are no expected failures.
 function assertAA(id, measured) {
   const detail = `${id}: text ${hex(measured.text)} on ${hex(measured.bg)} = ${measured.ratio.toFixed(2)}:1`;
-  if (KNOWN_DEFECTS[id]) {
-    expect(measured.ratio, `KNOWN DEFECT "${id}" (${KNOWN_DEFECTS[id]}) now clears ${MIN_CONTRAST}:1, delete it from KNOWN_DEFECTS. ${detail}`)
-      .to.be.lessThan(MIN_CONTRAST);
-    return;
-  }
   expect(measured.ratio, `${detail} must be >= ${MIN_CONTRAST}:1`).to.be.at.least(MIN_CONTRAST);
 }
 
@@ -316,24 +295,18 @@ describe('History flagged-row contrast, browser computed style (Vue 3)', functio
       });
     });
 
-    it('the Flags badges keep the theme $orange / $red backgrounds on $header-color text', function() {
+    it('the Flags badges keep the theme $orange / $red backgrounds and render AA-readable text', function() {
       cy.document().then((doc) => {
         const root = getComputedStyle(doc.documentElement);
         const orange = mustParse(root.getPropertyValue('--bs-orange').trim(), '--bs-orange ($orange)');
         const red = mustParse(root.getPropertyValue('--bs-red').trim(), '--bs-red ($red)');
-        const probe = doc.createElement('span');
-        probe.className = 'header-color';
-        doc.body.appendChild(probe);
-        const headerColor = mustParse(getComputedStyle(probe).color, '.header-color ($header-color)');
-        probe.remove();
-
         [['danger odd', red, '$red'], ['warning odd', orange, '$orange']].forEach(([message, expectedBg, name]) => {
           const badge = Cypress.$(`[data-cy=audit-row]:contains("${message}") .badge`)[0];
           expect(badge, `${message} row renders a Flags badge`).to.not.equal(undefined);
           const cs = getComputedStyle(badge);
           expect(same(mustParse(cs.backgroundColor, `${message} badge background`), expectedBg),
             `${message} badge background ${cs.backgroundColor} is the theme ${name} (${hex(expectedBg)})`).to.equal(true);
-          assertBadgeText(message, badge, headerColor);
+          assertBadgeText(message, badge);
         });
       });
     });
@@ -362,19 +335,19 @@ describe('History flagged-row contrast, browser computed style (Vue 3)', functio
   });
 });
 
-// The badge text guard: the theme sets $header-color on `.badge`.
-function assertBadgeText(message, badge, headerColor) {
+// The badge text guard (permanent). Bootstrap 5.3 `.text-bg-*` sets `color` with !important (white on
+// $red, black on $orange), which beats the theme's `.badge { color: $header-color }`; _overrides.scss only
+// re-points .text-bg-light and .text-bg-secondary. So the colour VALUE of a danger/warning badge differs
+// from $header-color BY BOOTSTRAP 5 DESIGN, and that is accepted as parity-faithful (operator decision
+// 2026-12-13, 07-05-FIX). What must hold is readability: the rendered text on the rendered background
+// clears AA, read from the live computed colours (measured: white on $red 5.01:1, black on $orange 8.53:1).
+function assertBadgeText(message, badge) {
   const cs = getComputedStyle(badge);
-  const text = mustParse(cs.color, `${message} badge text colour`);
-  const id = `badge text ${message}`;
-  const matches = same(text, headerColor);
-  // Informational: how readable the badge actually is (the frozen test never measured this).
   const bg = mustParse(cs.backgroundColor, `${message} badge background`);
-  const shown = `${cs.color} on ${hex(bg)} = ${contrast(over(text, bg), bg).toFixed(2)}:1`;
+  expect(bg.a, `${message} badge background is opaque (${cs.backgroundColor})`).to.equal(1);
+  const text = over(mustParse(cs.color, `${message} badge text colour`), bg);
+  const ratio = contrast(text, bg);
+  const shown = `badge text ${hex(text)} on ${hex(bg)} = ${ratio.toFixed(2)}:1`;
   Cypress.log({ name: 'badge', message: `${message}: ${shown}` });
-  if (KNOWN_DEFECTS[id]) {
-    expect(matches, `KNOWN DEFECT "${id}" (${KNOWN_DEFECTS[id]}) now matches $header-color, delete it from KNOWN_DEFECTS (${shown})`).to.equal(false);
-    return;
-  }
-  expect(matches, `${message} badge text ${cs.color} is the theme $header-color (${hex(headerColor)}); badge reads ${shown}`).to.equal(true);
+  expect(ratio, `${message} ${shown} must be >= ${MIN_CONTRAST}:1`).to.be.at.least(MIN_CONTRAST);
 }
