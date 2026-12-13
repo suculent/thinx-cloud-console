@@ -13,12 +13,15 @@
 //     a split copy throws "multiple instances of @codemirror/state" only at runtime)
 //   - the two Phase-6 chart names (chart.js 4, vue-chartjs 5) carry their research pins (06-09,
 //     T-06-SC, D-07), as runtime dependencies; both join the same P6 group
+//   - the two Phase-7 screenshot-diff names (pixelmatch 8, pngjs 7) carry their research pins (07-03,
+//     T-07-SC, D-04), as devDependencies (build/test tooling, not runtime). pixelmatch is ISC and
+//     ESM-only, so the 07-07 diff harness must be ESM; pngjs is MIT and CommonJS
 //   - moment is absent (D-04: dayjs replaces it)
 //   - glyphicons-halflings and vue-jwt-decode are absent (D3-13, F9; both SUS no-repository)
 //   - @vitejs/plugin-legacy is absent (ESM only; its inline scripts violate the prod CSP)
 //   - "type" is "module" and engines.node is ">=22.13"
 //   - no prepare / postinstall script (a prepare script runs on every yarn install)
-//   - yarn.lock resolves each of the twenty-nine to exactly its pin
+//   - yarn.lock resolves each of the thirty-one to exactly its pin
 //
 // Node built-ins only. Exit 0 on a full pass, 1 on the first failure.
 
@@ -80,8 +83,17 @@ const P6 = {
   'vue-chartjs': '5.3.7',
 };
 
+// Phase 7 (07-03, T-07-SC, D-04): the per-route screenshot diff, behind the blocking legitimacy
+// checkpoint (operator-approved 2026-12-13). Installed --ignore-scripts; devDependencies, exact pins.
+// pixelmatch 8 is ISC and ESM-only ('type': 'module'), so the 07-07 harness must be ESM; pngjs 7 is
+// MIT and CommonJS. Neither declares a preinstall/install/postinstall hook.
+const P7 = {
+  pixelmatch: '8.0.0',
+  pngjs: '7.0.0',
+};
+
 // Every pin that must resolve exactly in package.json and yarn.lock.
-const PINNED = Object.assign({}, D01, P3, P4, P5, P6);
+const PINNED = Object.assign({}, D01, P3, P4, P5, P6, P7);
 
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 const lock = fs.readFileSync(path.join(ROOT, 'yarn.lock'), 'utf8');
@@ -135,6 +147,14 @@ check('the seven Phase-6 names (five CodeMirror 6 + chart.js + vue-chartjs) are 
   });
 });
 
+check('the two Phase-7 names (pixelmatch + pngjs) are declared at their research pins, as devDependencies', () => {
+  Object.keys(P7).forEach((name) => {
+    assert.strictEqual(specs[name], P7[name], `${name}: expected ${P7[name]}, found ${specs[name]}`);
+    assert.strictEqual((pkg.devDependencies || {})[name], P7[name], `${name} must be under devDependencies`);
+    assert.ok(!(name in (pkg.dependencies || {})), `${name} must not be under dependencies (build/test tooling)`);
+  });
+});
+
 check('moment is absent (D-04: dayjs replaces it)', () => {
   assert.ok(!('moment' in specs), 'moment must not be a dependency');
   assert.ok(!/^"?moment@/m.test(lock), 'moment must not be in yarn.lock');
@@ -184,7 +204,7 @@ function lockBlocks(text) {
   return blocks;
 }
 
-check('yarn.lock resolves each of the twenty-nine to exactly its pin', () => {
+check('yarn.lock resolves each of the thirty-one to exactly its pin', () => {
   const blocks = lockBlocks(lock);
   Object.keys(PINNED).forEach((name) => {
     const spec = `${name}@${PINNED[name]}`;
