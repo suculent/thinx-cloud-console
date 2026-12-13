@@ -74,6 +74,12 @@ const profileWithTransformers = () => ({
         expect(csp).to.match(/(^|;\s*)script-src 'self'/);
         expect(csp).to.include("script-src-attr 'none'");
         expect(csp).to.not.include('unsafe-eval');
+        // Cypress adds a nonce to the scripts it injects, and a nonce makes the browser ignore
+        // 'unsafe-inline', so the inline-script control below cannot notice that keyword: assert it
+        // on the served header instead. (style-src legitimately keeps 'unsafe-inline'.)
+        csp.split(';').map((d) => d.trim()).filter((d) => /^script-src(-elem|-attr)?\s/.test(d)).forEach((directive) => {
+          expect(directive, 'script directive').to.not.include("'unsafe-inline'");
+        });
         // Build placeholders must be substituted, never leaked into the served policy.
         expect(csp).to.not.include('__NGINX_HOST__');
       });
@@ -89,6 +95,71 @@ const profileWithTransformers = () => ({
       cy.get('#password').should('exist');
       // Let late-loading chunks and the Rollbar bootstrap settle before the afterEach reads the list.
       cy.wait(500);
+    });
+
+    it('dashboard: paints chart.js and draws the amCharts device map', function() {
+      cy.stubThinxApi({ devices: 'api/devices-geo.json' });
+      cy.intercept({ method: 'GET', pathname: API + '/stats' }, stats()).as('getStats');
+      cy.visitApp('/#/app/dashboard', { session: true });
+      cy.wait('@getDevices');
+      cy.get('[data-cy=checkins-card] canvas').should('exist');
+      // Both libraries are code-split dynamic imports: wait for the map to actually draw.
+      cy.get('[data-cy=dashboard-device-map] [role=img]').should('have.attr', 'aria-label', 'Map with 2 device locations');
+      cy.get('[data-cy=dashboard-device-map] svg').should('exist');
+      cy.get('[data-cy=device-map-error]').should('not.exist');
+      cy.wait(500);
+      noUnstubbedCalls();
+    });
+
+    it('devices: lists the devices', function() {
+      cy.visitApp('/#/app/devices', { session: true });
+      cy.wait('@getDevices');
+      cy.get('table tbody tr').should('have.length.greaterThan', 0);
+      cy.wait(500);
+      noUnstubbedCalls();
+    });
+
+    it('transformer editor: mounts CodeMirror 6 and accepts typing', function() {
+      cy.intercept({ method: 'GET', pathname: API + '/profile' }, profileWithTransformers()).as('getProfile');
+      cy.visitAppRoute('/app/transformer/' + UTID, { session: true });
+      cy.get('[data-cy=transformer-editor-body] .cm-content').should('contain.text', 'csp smoke');
+      cy.get('[data-cy=transformer-editor-body] .cm-content').type('x');
+      cy.get('[data-cy=transformer-editor-unsaved]').should('be.visible');
+      noUnstubbedCalls();
+    });
+
+    it('modal: opens the create dialog and the one-time API-key result dialog', function() {
+      cy.intercept({ method: 'GET', pathname: API + '/apikey' }, ok([{ name: 'fixture-name-aaaaaaaaaa1', hash: 'fixture-hash-1', alias: 'Build Key' }])).as('getKeys');
+      cy.intercept({ method: 'POST', pathname: API + '/apikey' }, ok({ api_key: 'fixture-api-key-not-real', hash: 'fixture-hash-new' })).as('createKey');
+      cy.visitAppRoute('/app/apikeys', { session: true });
+      cy.wait('@getKeys');
+      cy.get('[data-cy=apikey-add]').click();
+      cy.get('#create-apikey-modal').should('be.visible');
+      cy.get('[data-cy=apikey-create-alias]').type('Smoke Key');
+      cy.contains('#create-apikey-modal button', 'Create').click();
+      cy.wait('@createKey');
+      cy.get('#apikey-result-modal').should('be.visible');
+      cy.get('[data-cy=apikey-created-value]').should('have.value', 'fixture-api-key-not-real');
+      cy.wait(500);
+      noUnstubbedCalls();
+    });
+
+  });
+
+  describe('Rollbar probe (Vue 3 handle)', function() {
+
+    it('Should reach $rollbar through #app.__vue_app__ and send telemetry without a violation', function() {
+      cy.visitApp('/#/login');
+      cy.get('#username').should('exist');
+      cy.window().then((win) => {
+        const app = win.document.querySelector('#app').__vue_app__;
+        expect(app, '#app.__vue_app__').to.be.an('object');
+        const rollbar = app.config.globalProperties.$rollbar;
+        expect(rollbar, 'configured Rollbar (build must carry the dummy token)').to.be.an('object');
+        rollbar.info('CSP smoke telemetry');
+      });
+      // The bundled Rollbar reaches its (intercepted) endpoint: the live telemetry path ran.
+      cy.wait('@rollbar');
     });
 
   });
@@ -129,6 +200,18 @@ const profileWithTransformers = () => ({
       cy.then(() => {
         const seen = Cypress.drainCspViolations();
         expect(seen.some((v) => v.startsWith('script-src-attr blocked inline')), 'script-src-attr violation: ' + JSON.stringify(seen)).to.equal(true);
+      });
+    });
+
+    it('Should block eval (script-src violation) because the policy has no unsafe-eval', function() {
+      cy.window().then((win) => {
+        expect(Cypress.drainCspViolations(), 'violations before the control').to.deep.equal([]);
+        expect(() => win.eval('1 + 1')).to.throw();
+      });
+      cy.wait(100);
+      cy.then(() => {
+        const seen = Cypress.drainCspViolations();
+        expect(seen.some((v) => v.startsWith('script-src blocked eval')), 'script-src eval violation: ' + JSON.stringify(seen)).to.equal(true);
       });
     });
 
