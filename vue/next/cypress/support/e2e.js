@@ -26,6 +26,12 @@ beforeEach(() => {
   cspViolations.length = 0;
 });
 
+// Positive controls (csp-smoke.spec.js) provoke violations ON PURPOSE to prove the policy bites.
+// This hands them the violations recorded so far in the current test and clears the list, so the
+// afterEach above does not fail the control that asked for them. Nothing else may call it: every
+// other spec still fails on any violation.
+Cypress.drainCspViolations = () => cspViolations.splice(0, cspViolations.length);
+
 afterEach(function () {
   expect(cspViolations, `securitypolicyviolation events during "${this.currentTest.title}"`).to.deep.equal([]);
 });
