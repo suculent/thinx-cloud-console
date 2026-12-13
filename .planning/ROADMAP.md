@@ -288,7 +288,20 @@ Plans:
   2. After the production flip the real URL serves Vue 3 by default, the `legacy` cookie still serves Vue 2, and the live CSP and security headers are unchanged (verified with `console-live-headers.sh`). The gluster file, `console-default.conf.prod`, `vue/default.conf` and `src/default.conf` were edited in lockstep, `check-console-headers.js` is green, and no per-`location` `add_header` exists.
   3. The rollback window (operator-set, suggested at least 7 days or one release) has recorded start and end dates and elapses with the `legacy` escape hatch intact and no unresolved parity regression.
   4. After the window, the Vue 2 stage, dist and map are removed, `next/` is promoted into `vue/`, `--openssl-legacy-provider` is dropped, and README, AGENTS and the runbooks are updated. The image builds in CI and production serves Vue 3 from the new layout.
-**Plans**: TBD
+**Plans:** 4 plans (1 autonomous now, 3 operator-gated across the calendar gap)
+
+Plans:
+**Wave 1** *(autonomous — the only no-production slice, landed now)*
+- [ ] 08-01-PLAN.md — ESM-only supported-browser note in README + AGENTS (CUT-03; D-08-04)
+
+**Wave 2** *(operator-gated, pre-flip prereqs; blocking-human)*
+- [ ] 08-02-PLAN.md — Q2 shared-mount fix (html-next→html symlink) + reset-console-host fix prep (owner.js + console_url) (CUT-02; D-08-01)
+
+**Wave 3** *(operator-gated, the flip; blocking-human)*
+- [ ] 08-03-PLAN.md — staging rehearsal + 4-file lockstep map flip via docker service update + rollback (criteria 1-2) (SEC-02, CUT-02; D-08-01/02/03)
+
+**Wave 4** *(DEFERRED — window-gated retirement; do NOT run until the rollback window elapses)*
+- [ ] 08-04-PLAN.md — window-elapsed go/no-go + Vue 2 retirement/simplification + deferred CSP subtraction (criteria 3-4) (CUT-03, SEC-02; D-08-01/02)
 
 **Notes:**
 - This phase straddles a calendar gap. Sequence it as plan 1 = flip (criteria 1-2), then plan 2 = retirement (criteria 3-4) gated on the end of the window. If that is awkward to track, split retirement into its own phase.
@@ -311,7 +324,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8
 | 5. Fleet Management Views | v2.0 | 10/10 | Complete    | 2026-12-12 |
 | 6. History, Account, Transformers & Dashboard Views | v2.0 | 11/10 | Complete    | 2026-12-12 |
 | 7. Parity Sweep & Hardening | v2.0 | 9/8 | Complete    | 2026-12-13 |
-| 8. Cutover & Retirement | v2.0 | 0/TBD | Not started | - |
+| 8. Cutover & Retirement | v2.0 | 0/4 | Planned | - |
 
 ## Backlog (not scheduled in v2.0)
 
