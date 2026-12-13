@@ -3,7 +3,9 @@
 #
 # usage: bash vue/next/scripts/run-oracle.sh [cypress run args...]
 #   e.g. bash vue/next/scripts/run-oracle.sh --spec ../cypress/integration/login.spec.js
-#        CYPRESS_grep='sign in' bash vue/next/scripts/run-oracle.sh
+#        bash vue/next/scripts/run-oracle.sh --expose grep='sign in'
+#   (Cypress 16 + @cypress/grep 7: pass --expose grep=... through "$@" to `cypress run`;
+#    the old CYPRESS_grep env-variable form no longer reaches the plugin.)
 #
 # Starts `vite` on 127.0.0.1:3000 with VUE_APP_API_HOSTNAME empty (the specs stub the API
 # through cy.intercept, so nothing must reach a real host), waits for the port, runs Cypress
