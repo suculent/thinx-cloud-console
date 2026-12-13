@@ -4,17 +4,17 @@ milestone: v2.0
 milestone_name: Vue 3.5 Migration
 current_phase: 8
 current_phase_name: Cutover & Retirement
-status: planning
-stopped_at: Phase 07 complete, ready to plan Phase 8
-last_updated: "2026-12-13T18:01:48.847Z"
+status: awaiting-operator-cutover
+stopped_at: Phase 08 planned (4 plans) + 08-01 (ESM browser note) done; halted at 08-02 (operator pre-flip prerequisites). The flip, rollback window and retirement are operator/time-gated — the milestone cannot auto-complete.
+last_updated: "2026-12-13T19:30:00.000Z"
 last_activity: 2026-12-13
-last_activity_desc: Phase 07 complete, transitioned to Phase 8
-state_head: 8cbf0828f96fb263a1c7dc9cda2d5e4781d20b2a
+last_activity_desc: Phase 08 researched + planned + checked (plan-checker PASSED); 08-01 ESM browser-target doc landed; remaining 08-02/03/04 are operator-gated (flip is a production deploy; retirement is a release-cycle away)
+state_head: 73c555e0000000000000000000000000000000000
 progress:
   total_phases: 8
   completed_phases: 7
-  total_plans: 60
-  completed_plans: 60
+  total_plans: 64
+  completed_plans: 61
   percent: 88
 ---
 
@@ -30,9 +30,15 @@ See: `.planning/PROJECT.md` (updated 2026-12-03 after Phase 01)
 ## Current Position
 
 Phase: 8 — Cutover & Retirement
-Plan: Not started
-Status: Ready to plan
-Last activity: 2026-12-13 — Phase 07 complete, transitioned to Phase 8
+Plan: 08-02 (operator pre-flip prerequisites — blocking-human; NOT yet run)
+Status: Phase 8 planned + checked (plan-checker PASSED). 08-01 (ESM browser-target doc) done. Halted at the operator-gated cutover. The milestone is NOT complete: Vue 2 still serves by default; the flip is a production deploy only the operator performs, and retirement is gated on a one-release-cycle window.
+Last activity: 2026-12-13 — Phase 08 planned; 08-01 landed; handed the operator the cutover runbook
+
+Phase 8 plan set (operator runbook, nothing pushed):
+- 08-01 ✓ ESM-only browser-target note (README + parent AGENTS.md); baseline Chrome/Edge 111, Firefox 114, Safari 16.4
+- 08-02 ⏳ OPERATOR pre-flip prereqs: (1) add `html-next → html` symlink to the CLASSIC src/Dockerfile + rebuild thinx_console (fixes the shared-mount 404 blocker — the gluster default.conf is bind-mounted on both rtm's classic console and the Vue service), (2) prep the reset-console-host fix in parent lib/thinx/owner.js:547-548 (add app_config.console_url, apply at the flip release)
+- 08-03 ⏳ OPERATOR the flip: staging rehearsal of flip+rollback on BOTH services, then the 4-file lockstep map edit (invert default→html-next, add "legacy"→html) pre-staged repo-first in thinx-swarm and applied via `docker service update --force`; verify with console-live-headers.sh + check-console-headers.js (map-only edit → CSP/headers byte-identical; 7442 untouched)
+- 08-04 ⏳ OPERATOR retirement (DEFERRED, window-gated): after the one-release-cycle window elapses, remove the Vue 2 stage/dist + map, promote vue/next/→vue/, drop --openssl-legacy-provider, delete freeze machinery, update docs; CSP subtraction stays deferred (SEC-CSP-05/DEFER-05)
 
 Delivered this phase (all locally green, nothing pushed):
 - 07-01 both-apps parity: 18 shared specs green on Vue 2 AND Vue 3 (95 pass / 10 credential-gated pending / 0 fail each), construct gate clean, run-parity.sh + PARITY.md
