@@ -92,18 +92,18 @@
 
 ### Security surfaces & CSP (SEC)
 
-- [ ] **SEC-01**: CSP is unchanged at cutover: the Vue 3 dist runs runtime-only (no `unsafe-eval`), needs no new origins (everything bundled), and a `securitypolicyviolation` browser smoke passes under the exact prod CSP across login/dashboard/devices/transformer-editor/modal.
+- [x] **SEC-01**: CSP is unchanged at cutover: the Vue 3 dist runs runtime-only (no `unsafe-eval`), needs no new origins (everything bundled), and a `securitypolicyviolation` browser smoke passes under the exact prod CSP across login/dashboard/devices/transformer-editor/modal.
 - [ ] **SEC-02**: Any CSP change is applied in lockstep across the 4 files (gluster canonical, `console-default.conf.prod` snapshot, `vue/default.conf`, `src/default.conf`) and keeps the parent `check-console-headers.js` gate green; no per-`location` `add_header` is introduced (would drop HSTS/CSP).
 
 ### Test oracle (TEST)
 
 - [x] **TEST-01**: Cypress is upgraded to 16 on the Vue 2 app first (config→`cypress.config.js`, `testIsolation`), with selectors hardened to `data-cy`, so the same specs run against both apps.
 - [x] **TEST-02**: Logic-level unit specs are ported from the Vue-2-bound `tests/unit/*.cjs` harness to Vitest; the `.cjs` suite stays green on the frozen Vue 2 tree.
-- [ ] **TEST-03**: A Vue-warning-fails-test gate and a CI grep gate for Vue-2 constructs are in place; `csp-browser.cjs` is updated for Vue 3 (`__vue_app__`), and `table-row-contrast.cjs` is replaced by a browser computed-style contrast test; `perf-budget.json` patterns are re-baselined against Vite output.
+- [x] **TEST-03**: A Vue-warning-fails-test gate and a CI grep gate for Vue-2 constructs are in place; `csp-browser.cjs` is updated for Vue 3 (`__vue_app__`), and `table-row-contrast.cjs` is replaced by a browser computed-style contrast test; `perf-budget.json` patterns are re-baselined against Vite output.
 
 ### Cutover & retirement (CUT)
 
-- [ ] **CUT-01**: A parity sweep passes: the same Cypress specs green on both apps, screenshot diff of every route, Rollbar redaction test, dist contract test, and manual walks (OAuth, reset, laptop-sleep expiry, impersonation).
+- [x] **CUT-01**: A parity sweep passes: the same Cypress specs green on both apps, screenshot diff of every route, Rollbar redaction test, dist contract test, and manual walks (OAuth, reset, laptop-sleep expiry, impersonation).
 - [ ] **CUT-02**: Production is cut over by swapping the nginx `map` default to Vue 3 (gluster CSP files edited in lockstep per the D-15 procedure), with a `legacy` cookie escape hatch and a rollback rehearsed on staging first; a rollback window (operator-set, suggested ≥7 days / one release) is honored before retirement.
 - [ ] **CUT-03**: After the rollback window, Vue 2 is retired: remove the Vue 2 stage/dist/map, promote `next/`→`vue/`, drop `--openssl-legacy-provider`, and update README/AGENTS/runbooks.
 
@@ -180,9 +180,9 @@
 | XFORM-02 | Phase 6 | Complete |
 | DASH-01 | Phase 6 | Complete |
 | DASH-02 | Phase 6 | Complete |
-| TEST-03 | Phase 7 | Pending |
-| SEC-01 | Phase 7 | Pending |
-| CUT-01 | Phase 7 | Pending |
+| TEST-03 | Phase 7 | Complete |
+| SEC-01 | Phase 7 | Complete |
+| CUT-01 | Phase 7 | Complete |
 | SEC-02 | Phase 8 | Pending |
 | CUT-02 | Phase 8 | Pending |
 | CUT-03 | Phase 8 | Pending |

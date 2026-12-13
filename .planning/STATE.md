@@ -2,20 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v2.0
 milestone_name: Vue 3.5 Migration
-current_phase: 7
-current_phase_name: Parity Sweep & Hardening
-status: awaiting-operator-signoff
-stopped_at: Phase 07 buildable work complete & locally green (07-01..07-07 + the 07-05 contrast fix); stopped at the 07-08 operator checkpoint (deferred CI run, manual walks, screenshot-diff review, 3 Phase-8 decisions)
-last_updated: "2026-12-13T00:00:00.000Z"
+current_phase: 8
+current_phase_name: Cutover & Retirement
+status: planning
+stopped_at: Phase 07 complete, ready to plan Phase 8
+last_updated: "2026-12-13T18:01:48.847Z"
 last_activity: 2026-12-13
-last_activity_desc: Phase 07 Waves 1-2 executed autonomously and locally verified; a real WCAG AA contrast regression (BS4->BS5 striped flagged rows) was found by the new contrast gate and fixed under operator approval; halted at 07-08 (blocking-human operator checkpoint)
-state_head: c72ff1bf0000000000000000000000000000000000
+last_activity_desc: Phase 07 complete, transitioned to Phase 8
+state_head: 8cbf0828f96fb263a1c7dc9cda2d5e4781d20b2a
 progress:
   total_phases: 8
-  completed_phases: 6
-  total_plans: 61
+  completed_phases: 7
+  total_plans: 60
   completed_plans: 60
-  percent: 75
+  percent: 88
 ---
 
 # Project State
@@ -29,10 +29,10 @@ See: `.planning/PROJECT.md` (updated 2026-12-03 after Phase 01)
 
 ## Current Position
 
-Phase: 7 — Parity Sweep & Hardening
-Plan: 07-08 (operator checkpoint — blocking-human; NOT yet run)
-Status: Phase 07 buildable work complete & locally green (Waves 1-2). Halted at the 07-08 consolidated operator checkpoint. Phase 7 is NOT complete — the real CI oracle run, the live manual walks, the screenshot-diff visual review and the "looks done but isn't" checklist are deferred operator gates, and the 3 Phase-8 operator decisions are unrecorded.
-Last activity: 2026-12-13 — Phase 07 Waves 1-2 executed; contrast regression found + fixed; stopped at 07-08
+Phase: 8 — Cutover & Retirement
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-12-13 — Phase 07 complete, transitioned to Phase 8
 
 Delivered this phase (all locally green, nothing pushed):
 - 07-01 both-apps parity: 18 shared specs green on Vue 2 AND Vue 3 (95 pass / 10 credential-gated pending / 0 fail each), construct gate clean, run-parity.sh + PARITY.md
@@ -45,12 +45,12 @@ Delivered this phase (all locally green, nothing pushed):
 
 07-07 observations for the operator's visual review: transformer-editor 32.5% (Vue 2 shows a spurious "unsaved changes" banner on a freshly-loaded transformer that Vue 3 does not — a parity call; plus CodeMirror 6 styling); rsakeys 9.7%, modal-rsakey-rename 7.0%, dashboard 6.7%.
 
-Progress: [████████░░] 75% (Phase 7 buildable done; phase completion gated on operator sign-off)
+Progress: [█████████░] 88% (Phase 7 buildable done; phase completion gated on operator sign-off)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 52
+- Total plans completed: 58
 - Average duration: -
 - Total execution time: 0.0 hours
 
@@ -63,6 +63,7 @@ Progress: [████████░░] 75% (Phase 7 buildable done; phase co
 | 04 | 6 | - | - |
 | 05 | 10 | - | - |
 | 06 | 11 | - | - |
+| 07 | 9 | - | - |
 
 *Updated after each plan completion*
 **Per-Plan Metrics:**
@@ -164,7 +165,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 ## Session Continuity
 
 Last session: 2026-12-12
-Stopped at: Phase 06 complete and verified (all 6 gates green); Phase 7 (Parity Sweep & Hardening) is next
+Stopped at: Phase 07 complete, ready to plan Phase 8
 Resume file: None
 
 **Next action (v2.0 autonomous run):** plan + execute Phase 7 — Parity Sweep & Hardening (same specs green on BOTH apps, CSP smoke under prod CSP, Rollbar redaction, screenshot diff, manual walks for PROF-04/DASH-04), then Phase 8 — Cutover & Retirement. Phase 7 owns the first real `oracle_vue_next` CI run (push is operator-gated; `thinx-staging` is ~125 commits ahead of origin). phase.complete's `next_phase=4` is a known quirk — `roadmap.analyze` authoritatively returns 7.

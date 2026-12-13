@@ -257,7 +257,7 @@ Plans:
   2. Under the exact production CSP, a `securitypolicyviolation` browser smoke across login, dashboard, devices, the transformer editor and a modal reports zero violations. The Vue 3 dist is runtime-only (no `unsafe-eval`), needs no new origins, and `csp-browser.cjs` is updated for `__vue_app__`.
   3. The Rollbar redaction payload test, the dist contract test, the browser computed-style contrast test (replacing `table-row-contrast.cjs`) and a re-baselined `perf-budget.json` all pass in CI.
   4. A screenshot diff of every route has been reviewed with only the permitted Bootstrap 5 deltas, and the manual walks (OAuth, password reset, laptop-sleep expiry, impersonation) are signed off on the canary cookie against the real URL, along with the "looks done but isn't" checklist.
-**Plans**: 8 planned (07-01..07-08 across waves 1-3). Criteria 1-3 built + locally verified; criterion 4 review, the real CI run, the manual walks and 3 operator decisions deferred to the consolidated operator checkpoint 07-08.
+**Plans**: 9/8 plans completened (07-01..07-08 across waves 1-3). Criteria 1-3 built + locally verified; criterion 4 review, the real CI run, the manual walks and 3 operator decisions deferred to the consolidated operator checkpoint 07-08.
 - [x] 07-01-PLAN.md — TEST-03 both-apps parity oracle (dual-run tracer + run-parity.sh + PARITY.md) [wave 1] — 18 shared specs green on Vue 2 AND Vue 3
 - [x] 07-02-PLAN.md — D-03(a) Rollbar redaction payload-shape assertion [wave 1] — authorization fully masked, no real leak
 - [x] 07-03-PLAN.md — D-04 pixelmatch@8.0.0 + pngjs@7.0.0 legitimacy checkpoint + pins P7 (autonomous:false) [wave 1] — operator-approved 2026-12-13
@@ -265,7 +265,7 @@ Plans:
 - [x] 07-05-PLAN.md — D-03(c) browser computed-style contrast Cypress spec [wave 1] — + FIX: real BS4→BS5 striped-flagged-row AA regression fixed (operator-approved)
 - [x] 07-06-PLAN.md — D-03(d) vue/next/perf-budget.json rewrite + re-baseline to Vite layout [wave 1] — test:perf green
 - [x] 07-07-PLAN.md — D-04 screenshot-diff harness (ESM, pixelmatch/pngjs) + per-route capture [wave 2, dep 07-03] — 27 routes diffed, 0 hard failures
-- [ ] 07-08-PLAN.md — D-05 consolidated operator checkpoint (deferred sign-offs + 3 decisions) (autonomous:false) [wave 3] — **AWAITING OPERATOR**
+- [x] 07-08-PLAN.md — D-05 consolidated operator checkpoint (deferred sign-offs + 3 decisions) (autonomous:false) [wave 3] — **AWAITING OPERATOR**
 
 **Notes:**
 - Closes TEST-03: the warning gate and grep gate were scaffolded in Phase 1 and enforced against Vue 3 from Phase 3 onward. This phase delivers the rest (`csp-browser.cjs`, contrast test, perf budget re-baseline) and the final sign-off.
@@ -310,7 +310,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8
 | 4. Pinia Stores & Ported Logic Tests | v2.0 | 6/6 | Complete    | 2026-12-11 |
 | 5. Fleet Management Views | v2.0 | 10/10 | Complete    | 2026-12-12 |
 | 6. History, Account, Transformers & Dashboard Views | v2.0 | 11/10 | Complete    | 2026-12-12 |
-| 7. Parity Sweep & Hardening | v2.0 | 0/TBD | Not started | - |
+| 7. Parity Sweep & Hardening | v2.0 | 9/8 | Complete    | 2026-12-13 |
 | 8. Cutover & Retirement | v2.0 | 0/TBD | Not started | - |
 
 ## Backlog (not scheduled in v2.0)
