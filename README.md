@@ -90,6 +90,18 @@ Example:
     docker run -ti -v $(pwd):/var/work thinxcloud/console-build-env:vue bash -c "cd /var/work/vue && yarn && yarn test"
 
 
+## Supported browsers
+
+The Vue 3 console (`vue/next`) is **ESM-only** (decision D-08-04). It needs a modern evergreen browser with native ES
+modules and dynamic `import()`, and it ships **no `nomodule`/legacy fallback bundle** (the Vite build does not use
+`@vitejs/plugin-legacy`). Minimum baseline, taken from Vite 8's default build target (`baseline-widely-available`, no
+override in `vite.config.js`): Chrome 111, Edge 111, Firefox 114, Safari / iOS Safari 16.4. Older browsers, including
+Internet Explorer, are not supported.
+
+Why it stays that way: the legacy Vue 2 build and its `--openssl-legacy-provider` build flag are being retired (CUT-03),
+and `vue/next/tests/security/csp.cjs` rejects any `nomodule` script, so a `nomodule` shim cannot be added back without
+changing the CSP.
+
 ## Documentation Drift Check
 
 `scripts/doc-drift.js` is a zero-dependency Node script that flags docs which have
