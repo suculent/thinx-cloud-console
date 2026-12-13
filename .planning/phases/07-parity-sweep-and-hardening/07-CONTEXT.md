@@ -28,6 +28,14 @@ Existing infra this phase extends (recon 2026-12-13):
 
 </decisions>
 
+## Research refinements (2026-12-13, from 07-RESEARCH.md)
+
+Two findings refine D-02/D-03/D-04 without changing their IDs:
+
+- **Respect the Vue 2 freeze — build NEW files under `vue/next/`.** `check-vue2-freeze.cjs` freezes all of `vue/` EXCEPT `vue/next/`, so the frozen `vue/tests/security/csp-browser.cjs`, `vue/tests/unit/table-row-contrast.cjs` and `vue/perf-budget.json` must NOT be edited in place (and re-baselining `vue/perf-budget.json` would break Vue 2's live `build:perf` gate). Build the Vue-3 equivalents as NEW files under `vue/next/` (e.g. a new `vue/next/perf-budget.json`, a Vue-3 CSP-smoke + contrast harness under `vue/next/`). D-02's "update csp-browser.cjs for `__vue_app__`" and D-03's "replace table-row-contrast.cjs" / "rewrite perf-budget.json" mean *produce the Vue-3 version under `vue/next/`*, leaving the frozen Vue 2 files untouched.
+- **Browser-based tests use the already-present Cypress/Chromium — NO Playwright.** No browser driver is installed (the Vue 2 harness used Playwright, absent from every `package.json`). Cypress is already installed and already runs the `securitypolicyviolation` and `[Vue warn]` fail hooks, so the SEC-01 CSP smoke (D-02) and the browser computed-style contrast test (D-03) are implemented as **Cypress specs** — no new browser-automation dependency, no extra legitimacy checkpoint. The Vue 3 `$rollbar`/app handle is `document.querySelector('#app').__vue_app__.config.globalProperties`. The ONLY new deps in this phase are `pixelmatch@8.0.0` (ISC, ESM-only → the diff harness must be ESM) and `pngjs@7.0.0` (MIT) for D-04, behind the operator legitimacy checkpoint + `pins.cjs` P7.
+- **Other RESEARCH confirmations:** the construct grep gate (`vue/scripts/check-vue2-constructs.cjs`) is already done and wired in CircleCI `test-vue-next`; the only remaining TEST-03 piece is the both-apps oracle RUN (operator-gated push, D-05). `vue/default.conf` already omits `'unsafe-eval'`, so running Vue 3 under it IS the runtime-only proof. Dual-run: Vue 3 via `run-oracle.sh`; Vue 2 via `vue/`'s `yarn test` (vue-cli serve + `NODE_OPTIONS=--openssl-legacy-provider`). Use `--expose grep=` (not `CYPRESS_grep`). Screenshot nondeterminism (fonts, animations, chart canvases, the MM:SS impersonation countdown, dayjs relative times) is neutralized per RESEARCH §5/§6 (disable animations, `cy.clock`, `document.fonts.ready`, canvas ignore-regions, fixed 1536×754 viewport).
+
 ### Claude's Discretion
 
 - The three **operator decisions** the roadmap wants recorded before Phase 8 — rollback-window length (suggested ≥7 days or one release), who edits the gluster `default.conf` and when, and the browser target now that `-legacy` bundles are gone (ESM-only recommended) — are surfaced at the Phase 7→8 boundary as part of the consolidated checkpoint; they do not block Phase 7's buildable work.
