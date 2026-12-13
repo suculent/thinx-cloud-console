@@ -273,10 +273,10 @@ Plans:
 - Resolve before Phase 8 and record here: rollback window length (operator decision, suggested at least 7 days or one release), who edits the gluster file and when, and the browser target now that `-legacy` bundles are gone (ESM-only recommended).
 - `perf-budget.json` patterns match nothing in Vite output today, so rewrite and re-baseline them rather than adjusting thresholds.
 - **Buildable work complete 2026-12-13** (Waves 1-2, all locally green, nothing pushed). Halted at the 07-08 operator checkpoint. Deferred operator gates: (a) the real `oracle_vue_next` CI run — a `thinx-staging` push = production deploy; also wires the new browser smokes/contrast into `oracle_vue_next` and `node scripts/perf-regression-spotter.cjs` into `test-vue-next` in the parent `.circleci/config.yml`; (b) the manual walks (OAuth, password reset, laptop-sleep expiry, impersonation) on the canary; (c) the screenshot-diff visual review (`vue/next/scripts/run-screenshot-diff.sh`); (d) the "looks done but isn't" checklist.
-- **Phase-8 operator DECISIONS — to be recorded here by the operator (currently OPEN):**
-  - Rollback-window length: _OPEN_ (suggested ≥7 days or one release)
-  - Gluster `default.conf` edit owner + window at cutover (docker service update only): _OPEN_
-  - Browser target now that `-legacy` is gone: _OPEN_ (ESM-only recommended)
+- **Phase-8 operator DECISIONS (recorded 2026-12-13):**
+  - Rollback-window length: **one full release cycle** — the legacy-cookie escape hatch to Vue 2 stays open until the next release ships, then Vue 2 may be retired (CUT-02/CUT-03).
+  - Gluster `default.conf` edit owner + window: **operator pre-stages the edit repo-first in `thinx-swarm`, then applies it at the flip via `docker service update`** (never restart.sh / docker stack deploy).
+  - Browser target: **ESM-only, with a documented minimum-browser note in README/AGENTS** (matches the no-nomodule-fallback Vite dist; csp.cjs forbids a nomodule shim).
 - **07-07 visual-review flags for the operator:** `transformer-editor` (32.5% diff) — Vue 2 shows a spurious "You have unsaved changes." banner on a freshly-loaded, unedited transformer; Vue 3 does not (parity call: replicate the Vue 2 bug, or accept Vue 3's cleaner behavior?), plus CodeMirror 6 gutter/syntax styling. Also review `rsakeys` (9.7%), `modal-rsakey-rename` (7.0%), `dashboard` (6.7% outside masks).
 
 ### Phase 8: Cutover & Retirement
