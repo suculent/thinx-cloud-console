@@ -17,7 +17,8 @@
     "test:src": "node tests/contract/check-source-contract.cjs",
     "test:contract": "node tests/contract/check-source-contract.cjs && node tests/contract/dist-contract.cjs && node tests/security/csp.cjs --dist",
     "test:csp": "node tests/security/csp.cjs",
-    "test:csp:dist": "node tests/security/csp.cjs --dist"
+    "test:csp:dist": "node tests/security/csp.cjs --dist",
+    "test:perf": "node scripts/perf-regression-spotter.cjs"
   },
   "dependencies": {
     "@amcharts/amcharts4": "4.10.40",
