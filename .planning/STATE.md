@@ -4,17 +4,17 @@ milestone: v2.0
 milestone_name: Vue 3.5 Migration
 current_phase: 7
 current_phase_name: Parity Sweep & Hardening
-status: ready-to-plan
-stopped_at: Phase 06 complete and verified (all 6 gates green); ready to plan Phase 7
-last_updated: "2026-12-12T20:55:00.000Z"
-last_activity: 2026-12-12
-last_activity_desc: Phase 06 complete and verified; transitioned to Phase 7 (phase.complete's next_phase=4 is a known quirk; roadmap.analyze=7)
-state_head: d86cb69ec919366a3393967b4269156e9463711d
+status: awaiting-operator-signoff
+stopped_at: Phase 07 buildable work complete & locally green (07-01..07-07 + the 07-05 contrast fix); stopped at the 07-08 operator checkpoint (deferred CI run, manual walks, screenshot-diff review, 3 Phase-8 decisions)
+last_updated: "2026-12-13T00:00:00.000Z"
+last_activity: 2026-12-13
+last_activity_desc: Phase 07 Waves 1-2 executed autonomously and locally verified; a real WCAG AA contrast regression (BS4->BS5 striped flagged rows) was found by the new contrast gate and fixed under operator approval; halted at 07-08 (blocking-human operator checkpoint)
+state_head: c72ff1bf0000000000000000000000000000000000
 progress:
   total_phases: 8
   completed_phases: 6
-  total_plans: 52
-  completed_plans: 52
+  total_plans: 61
+  completed_plans: 60
   percent: 75
 ---
 
@@ -30,11 +30,22 @@ See: `.planning/PROJECT.md` (updated 2026-12-03 after Phase 01)
 ## Current Position
 
 Phase: 7 — Parity Sweep & Hardening
-Plan: (none yet — ready to plan)
-Status: Phase 06 complete & verified (all 6 gates green) — ready to plan Phase 7
-Last activity: 2026-12-12 — Phase 06 complete and verified; transitioned to Phase 7
+Plan: 07-08 (operator checkpoint — blocking-human; NOT yet run)
+Status: Phase 07 buildable work complete & locally green (Waves 1-2). Halted at the 07-08 consolidated operator checkpoint. Phase 7 is NOT complete — the real CI oracle run, the live manual walks, the screenshot-diff visual review and the "looks done but isn't" checklist are deferred operator gates, and the 3 Phase-8 operator decisions are unrecorded.
+Last activity: 2026-12-13 — Phase 07 Waves 1-2 executed; contrast regression found + fixed; stopped at 07-08
 
-Progress: [████████░░] 75%
+Delivered this phase (all locally green, nothing pushed):
+- 07-01 both-apps parity: 18 shared specs green on Vue 2 AND Vue 3 (95 pass / 10 credential-gated pending / 0 fail each), construct gate clean, run-parity.sh + PARITY.md
+- 07-02 Rollbar payload-shape: authorization fully masked (no Bearer, no length correlation), url keeps non-secret params; no real leak
+- 07-03 pixelmatch@8.0.0 (ISC, ESM-only) + pngjs@7.0.0 (MIT) installed exact-pinned --ignore-scripts; pins.cjs P7 (31 pinned)
+- 07-04 CSP smoke: 5 scenes under exact prod CSP, zero securitypolicyviolation, __vue_app__ probe, 3 positive controls fire; dist-contract entry-origin assertion
+- 07-05 browser computed-style contrast spec + FIX: found + fixed a real BS4->BS5 WCAG AA regression on odd striped flagged History rows (table-danger 1.32->9.12, table-warning 1.18->7.71); KNOWN_DEFECTS emptied; badge delta accepted as parity-faithful
+- 07-06 perf budget re-baselined to the real Vite layout (test:perf green; chart.js-in-entry lazy-load noted as a follow-up)
+- 07-07 ESM screenshot-diff harness: 27 routes diffed both apps, 0 hard failures; report + diff PNGs (gitignored)
+
+07-07 observations for the operator's visual review: transformer-editor 32.5% (Vue 2 shows a spurious "unsaved changes" banner on a freshly-loaded transformer that Vue 3 does not — a parity call; plus CodeMirror 6 styling); rsakeys 9.7%, modal-rsakey-rename 7.0%, dashboard 6.7%.
+
+Progress: [████████░░] 75% (Phase 7 buildable done; phase completion gated on operator sign-off)
 
 ## Performance Metrics
 

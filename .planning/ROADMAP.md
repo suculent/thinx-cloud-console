@@ -258,20 +258,26 @@ Plans:
   3. The Rollbar redaction payload test, the dist contract test, the browser computed-style contrast test (replacing `table-row-contrast.cjs`) and a re-baselined `perf-budget.json` all pass in CI.
   4. A screenshot diff of every route has been reviewed with only the permitted Bootstrap 5 deltas, and the manual walks (OAuth, password reset, laptop-sleep expiry, impersonation) are signed off on the canary cookie against the real URL, along with the "looks done but isn't" checklist.
 **Plans**: 8 planned (07-01..07-08 across waves 1-3). Criteria 1-3 built + locally verified; criterion 4 review, the real CI run, the manual walks and 3 operator decisions deferred to the consolidated operator checkpoint 07-08.
-- [ ] 07-01-PLAN.md — TEST-03 both-apps parity oracle (dual-run tracer + run-parity.sh + PARITY.md) [wave 1]
-- [ ] 07-02-PLAN.md — D-03(a) Rollbar redaction payload-shape assertion [wave 1]
-- [ ] 07-03-PLAN.md — D-04 pixelmatch@8.0.0 + pngjs@7.0.0 legitimacy checkpoint + pins P7 (autonomous:false) [wave 1]
-- [ ] 07-04-PLAN.md — SEC-01 Cypress CSP smoke under prod CSP + __vue_app__ + dist-contract entry-origin [wave 1]
-- [ ] 07-05-PLAN.md — D-03(c) browser computed-style contrast Cypress spec [wave 1]
-- [ ] 07-06-PLAN.md — D-03(d) vue/next/perf-budget.json rewrite + re-baseline to Vite layout [wave 1]
-- [ ] 07-07-PLAN.md — D-04 screenshot-diff harness (ESM, pixelmatch/pngjs) + per-route capture [wave 2, dep 07-03]
-- [ ] 07-08-PLAN.md — D-05 consolidated operator checkpoint (deferred sign-offs + 3 decisions) (autonomous:false) [wave 3]
+- [x] 07-01-PLAN.md — TEST-03 both-apps parity oracle (dual-run tracer + run-parity.sh + PARITY.md) [wave 1] — 18 shared specs green on Vue 2 AND Vue 3
+- [x] 07-02-PLAN.md — D-03(a) Rollbar redaction payload-shape assertion [wave 1] — authorization fully masked, no real leak
+- [x] 07-03-PLAN.md — D-04 pixelmatch@8.0.0 + pngjs@7.0.0 legitimacy checkpoint + pins P7 (autonomous:false) [wave 1] — operator-approved 2026-12-13
+- [x] 07-04-PLAN.md — SEC-01 Cypress CSP smoke under prod CSP + __vue_app__ + dist-contract entry-origin [wave 1] — 5 scenes, zero securitypolicyviolation
+- [x] 07-05-PLAN.md — D-03(c) browser computed-style contrast Cypress spec [wave 1] — + FIX: real BS4→BS5 striped-flagged-row AA regression fixed (operator-approved)
+- [x] 07-06-PLAN.md — D-03(d) vue/next/perf-budget.json rewrite + re-baseline to Vite layout [wave 1] — test:perf green
+- [x] 07-07-PLAN.md — D-04 screenshot-diff harness (ESM, pixelmatch/pngjs) + per-route capture [wave 2, dep 07-03] — 27 routes diffed, 0 hard failures
+- [ ] 07-08-PLAN.md — D-05 consolidated operator checkpoint (deferred sign-offs + 3 decisions) (autonomous:false) [wave 3] — **AWAITING OPERATOR**
 
 **Notes:**
 - Closes TEST-03: the warning gate and grep gate were scaffolded in Phase 1 and enforced against Vue 3 from Phase 3 onward. This phase delivers the rest (`csp-browser.cjs`, contrast test, perf budget re-baseline) and the final sign-off.
 - SEC-01 groundwork is carried earlier by the runtime-only build and dist contract (Phase 2) and by Phase 3's primitives. It is verified and owned here.
 - Resolve before Phase 8 and record here: rollback window length (operator decision, suggested at least 7 days or one release), who edits the gluster file and when, and the browser target now that `-legacy` bundles are gone (ESM-only recommended).
 - `perf-budget.json` patterns match nothing in Vite output today, so rewrite and re-baseline them rather than adjusting thresholds.
+- **Buildable work complete 2026-12-13** (Waves 1-2, all locally green, nothing pushed). Halted at the 07-08 operator checkpoint. Deferred operator gates: (a) the real `oracle_vue_next` CI run — a `thinx-staging` push = production deploy; also wires the new browser smokes/contrast into `oracle_vue_next` and `node scripts/perf-regression-spotter.cjs` into `test-vue-next` in the parent `.circleci/config.yml`; (b) the manual walks (OAuth, password reset, laptop-sleep expiry, impersonation) on the canary; (c) the screenshot-diff visual review (`vue/next/scripts/run-screenshot-diff.sh`); (d) the "looks done but isn't" checklist.
+- **Phase-8 operator DECISIONS — to be recorded here by the operator (currently OPEN):**
+  - Rollback-window length: _OPEN_ (suggested ≥7 days or one release)
+  - Gluster `default.conf` edit owner + window at cutover (docker service update only): _OPEN_
+  - Browser target now that `-legacy` is gone: _OPEN_ (ESM-only recommended)
+- **07-07 visual-review flags for the operator:** `transformer-editor` (32.5% diff) — Vue 2 shows a spurious "You have unsaved changes." banner on a freshly-loaded, unedited transformer; Vue 3 does not (parity call: replicate the Vue 2 bug, or accept Vue 3's cleaner behavior?), plus CodeMirror 6 gutter/syntax styling. Also review `rsakeys` (9.7%), `modal-rsakey-rename` (7.0%), `dashboard` (6.7% outside masks).
 
 ### Phase 8: Cutover & Retirement
 **Goal**: Production serves Vue 3 by default with a rehearsed rollback, and after the operator-set rollback window Vue 2 is retired and the repo is simplified.
