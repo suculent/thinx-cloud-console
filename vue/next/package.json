@@ -10,7 +10,7 @@
     "build": "vite build",
     "dev": "vite",
     "preview": "vite preview",
-    "test:unit": "node tests/unit/build-env.cjs && node tests/contract/check-source-contract.cjs --selftest && node tests/unit/pins.cjs && node tests/unit/vite-config.mjs && node tests/unit/theme-compile.mjs && node tests/unit/hostnames.mjs && node tests/unit/platforms.mjs && node tests/unit/jwt.mjs && node tests/unit/boot-contract.mjs && node tests/unit/stores-contract.mjs --selftest && node tests/unit/stores-contract.mjs && node tests/unit/rollbar-config.mjs && node tests/unit/ignore-amcharts.cjs && node tests/unit/dockerfile.cjs && node tests/contract/dist-contract.cjs --selftest && node tests/security/csp.cjs --selftest && node tests/security/csp.cjs && node tests/contract/drift-guard.cjs --selftest && node tests/contract/drift-guard.cjs && vitest run",
+    "test:unit": "node tests/unit/build-env.cjs && node tests/contract/check-source-contract.cjs --selftest && node tests/unit/pins.cjs && node tests/unit/vite-config.mjs && node tests/unit/theme-compile.mjs && node tests/unit/hostnames.mjs && node tests/unit/platforms.mjs && node tests/unit/jwt.mjs && node tests/unit/boot-contract.mjs && node tests/unit/stores-contract.mjs --selftest && node tests/unit/stores-contract.mjs && node tests/unit/rollbar-config.mjs && node tests/unit/ignore-amcharts.cjs && node tests/unit/dockerfile.cjs && node tests/contract/dist-contract.cjs --selftest && node tests/security/csp.cjs --selftest && node tests/security/csp.cjs && node tests/contract/drift-guard.cjs --selftest && node tests/contract/drift-guard.cjs && node scripts/screenshot-diff.mjs --selftest && vitest run",
     "test:logic": "vitest run",
     "test:dockerfile": "node tests/unit/dockerfile.cjs",
     "test:dist": "node tests/contract/dist-contract.cjs",
@@ -18,7 +18,9 @@
     "test:contract": "node tests/contract/check-source-contract.cjs && node tests/contract/dist-contract.cjs && node tests/security/csp.cjs --dist",
     "test:csp": "node tests/security/csp.cjs",
     "test:csp:dist": "node tests/security/csp.cjs --dist",
-    "test:perf": "node scripts/perf-regression-spotter.cjs"
+    "test:perf": "node scripts/perf-regression-spotter.cjs",
+    "test:screenshot-diff": "node scripts/screenshot-diff.mjs --selftest",
+    "screenshot:diff": "bash scripts/run-screenshot-diff.sh"
   },
   "dependencies": {
     "@amcharts/amcharts4": "4.10.40",
