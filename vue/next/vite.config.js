@@ -36,6 +36,48 @@ export default defineConfig({
     // throws "multiple instances of @codemirror/state" only at runtime. Dedupe collapses both to one.
     dedupe: ['@codemirror/state', '@codemirror/view'],
   },
+  // Cold-cache oracle flake (Phase 5->7 carry-in): unplugin-vue-components injects the
+  // bootstrap-vue-next component imports at .vue transform time, AFTER Vite's initial esbuild dep
+  // scan, so on a cold cache Vite discovers them lazily mid-test and triggers a full page reload
+  // ("optimized dependencies changed. reloading"). That reload drops an in-flight Cypress
+  // interaction (e.g. the Device Detail breadcrumb click in device-detail-leave.spec.js) and times
+  // out the next assertion — green on a warm local cache, red in cold CI. Pre-bundling every
+  // on-demand <b-*> component the app can render removes all mid-run reloads. Regenerate the list
+  // from a cold oracle run and diff it in:
+  //   (clear node_modules/.vite) && ORACLE_VITE_LOG=/tmp/v.log \
+  //     bash scripts/run-oracle.sh --spec 'cypress/integration/**/*.spec.js'
+  //   grep -oE 'bootstrap-vue-next/components/B[A-Za-z]+' /tmp/v.log | sort -u
+  optimizeDeps: {
+    include: [
+      'bootstrap-vue-next/components/BAlert',
+      'bootstrap-vue-next/components/BApp',
+      'bootstrap-vue-next/components/BBadge',
+      'bootstrap-vue-next/components/BBreadcrumb',
+      'bootstrap-vue-next/components/BButton',
+      'bootstrap-vue-next/components/BCard',
+      'bootstrap-vue-next/components/BCollapse',
+      'bootstrap-vue-next/components/BContainer',
+      'bootstrap-vue-next/components/BDropdown',
+      'bootstrap-vue-next/components/BForm',
+      'bootstrap-vue-next/components/BFormCheckbox',
+      'bootstrap-vue-next/components/BFormFile',
+      'bootstrap-vue-next/components/BFormGroup',
+      'bootstrap-vue-next/components/BFormInput',
+      'bootstrap-vue-next/components/BFormSelect',
+      'bootstrap-vue-next/components/BFormTags',
+      'bootstrap-vue-next/components/BFormTextarea',
+      'bootstrap-vue-next/components/BInputGroup',
+      'bootstrap-vue-next/components/BListGroup',
+      'bootstrap-vue-next/components/BModal',
+      'bootstrap-vue-next/components/BNav',
+      'bootstrap-vue-next/components/BNavbar',
+      'bootstrap-vue-next/components/BSpinner',
+      'bootstrap-vue-next/components/BTooltip',
+      // Directive auto-imports (the resolver pulls v-b-* from directives/, a separate optimizer
+      // entry from the components above). Only v-b-tooltip is used app-wide.
+      'bootstrap-vue-next/directives/BTooltip',
+    ],
+  },
   // Bootstrap 5.3.8's own SCSS (and the theme, still on @import / global map-get / lighten() / red() /
   // slash division) triggers exactly these five Sass deprecation categories; Vite would print them on
   // every build. Migrating off them is DEFER-04. Anything OUTSIDE this list stays loud, and
