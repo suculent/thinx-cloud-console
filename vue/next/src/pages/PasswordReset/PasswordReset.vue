@@ -44,6 +44,24 @@
           <AppAlert variant="danger" :show="!!errorMessage">{{ errorMessage }}</AppAlert>
           <template v-if="!successMessage">
             <p class="widget-auth-info">Choose a new password for your account.</p>
+            <!-- Hidden-in-plain-sight username field: the reset link carries &username=
+                 (AUTH-RESET-ORIGIN, lib/thinx/password_reset_url.js) so a password manager
+                 can map the newly chosen password to the account login. Readonly and present
+                 (not display:none) because managers ignore display:none username fields. -->
+            <b-form-group v-if="username" label="Username" label-for="reset-username">
+              <b-input-group>
+                <b-input-group-text><i class="la la-user text-white"></i></b-input-group-text>
+                <input
+                  id="reset-username"
+                  :value="username"
+                  class="form-control input-transparent ps-3"
+                  type="text"
+                  name="username"
+                  autocomplete="username"
+                  readonly
+                />
+              </b-input-group>
+            </b-form-group>
             <b-form-group label="New password" label-for="reset-password">
               <b-input-group>
                 <b-input-group-text><i class="la la-lock text-white"></i></b-input-group-text>
@@ -114,6 +132,11 @@ export default {
   computed: {
     hasResetToken() {
       return !!this.$route.query.reset_key || !!this.$route.query.activation;
+    },
+    // The account login identifier, passed through by the API reset redirect
+    // (&username=). Empty when absent (older links); the field is then hidden.
+    username() {
+      return this.$route.query.username || "";
     },
   },
   methods: {
