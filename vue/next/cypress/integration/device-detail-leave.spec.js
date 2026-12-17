@@ -199,6 +199,12 @@ describe('Device Detail (Vue 3)', function() {
 
     it('Should show the in-modal copy for a blank and a duplicate transformer name', function() {
       visit();
+      // The in-modal duplicate check reads the async transformers store (getTransformers()).
+      // visit() only waits for @getDevices, so without this the modal's duplicate assertion
+      // races the transformers fetch — fine locally, but it loses on slow cold-start CI and the
+      // 'already exists' alert never renders (the blank-name check is store-independent and still
+      // passes, which is exactly the observed flake). Wait for the list to land first.
+      cy.get('[data-cy=transformer-checkboxes] input[value=utid-1]').should('exist');
       cy.contains('[data-cy=card-transformers] button', 'Create & Assign').click();
       cy.get('#device-transformer-modal').should('be.visible');
       cy.get('[data-cy=device-transformer-ok]').click();
