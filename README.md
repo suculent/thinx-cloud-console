@@ -66,8 +66,10 @@ production.
 **Live lane** — `login.spec.js` and `admin.spec.js`. These use the real API and
 skip themselves when `CYPRESS_THINX_TEST_*` / `CYPRESS_ADMIN_*` are unset:
 `login.spec.js` skips via `vue/cypress/support/credentials.js`; `admin.spec.js`
-carries its own inline `CYPRESS_ADMIN_USER` / `CYPRESS_ADMIN_PASS` check in its
-`beforeEach`, as does `cy.loginAsAdmin()` in `vue/cypress/support/commands.ts`.
+gates its `beforeEach` on `Cypress.expose('HAS_ADMIN_CREDS')`, a public boolean
+that `vue/cypress.config.js` derives from `CYPRESS_ADMIN_USER` / `CYPRESS_ADMIN_PASS`;
+`cy.loginAsAdmin()` in `vue/cypress/support/commands.js` reads the real values with
+`cy.env([...])` (Cypress 16 removed the synchronous `Cypress.env()`).
 They are the only thing in the suite that would notice a backend contract
 change, so keep them configured in CI. The password in
 `vue/cypress/fixtures/thinx.json` is deliberately empty — the fixture account
@@ -87,6 +89,18 @@ Example:
     
     docker run -ti -v $(pwd):/var/work thinxcloud/console-build-env:vue bash -c "cd /var/work/vue && yarn && yarn test"
 
+
+## Supported browsers
+
+The Vue 3 console (`vue/next`) is **ESM-only** (decision D-08-04). It needs a modern evergreen browser with native ES
+modules and dynamic `import()`, and it ships **no `nomodule`/legacy fallback bundle** (the Vite build does not use
+`@vitejs/plugin-legacy`). Minimum baseline, taken from Vite 8's default build target (`baseline-widely-available`, no
+override in `vite.config.js`): Chrome 111, Edge 111, Firefox 114, Safari / iOS Safari 16.4. Older browsers, including
+Internet Explorer, are not supported.
+
+Why it stays that way: the legacy Vue 2 build and its `--openssl-legacy-provider` build flag are being retired (CUT-03),
+and `vue/next/tests/security/csp.cjs` rejects any `nomodule` script, so a `nomodule` shim cannot be added back without
+changing the CSP.
 
 ## Documentation Drift Check
 

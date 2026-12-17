@@ -75,6 +75,7 @@ function loadSfc(rel, deps = {}) {
   const all = {
     mapGetters: () => ({}),
     mapActions: () => ({}),
+    ...require('./confirm-dialog-dep.cjs')(),
     ...deps,
   };
   const mod = { exports: {} };
@@ -923,6 +924,8 @@ const visits = lazy(() => loadSfc('pages/Visits/Visits.vue', {
   CheckinsTimeline: namedStub('CheckinsTimeline'),
   hostnameMixin: {},
   BuildLogDialog: namedStub('BuildLogDialog'),
+  DeviceMap: namedStub('DeviceMap'),
+  devicePins: require('./device-detail-deps.cjs')().devicePins,
 }));
 
 // The store getters the page's computed properties and loadData call (mapGetters is stubbed).

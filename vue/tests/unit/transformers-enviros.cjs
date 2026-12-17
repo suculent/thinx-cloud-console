@@ -73,6 +73,7 @@ function loadSfc(rel, deps = {}) {
   const all = {
     mapGetters: () => ({}),
     mapActions: () => ({}),
+    ...require('./confirm-dialog-dep.cjs')(),
     ...deps,
   };
   const mod = { exports: {} };
@@ -90,7 +91,7 @@ function loadModule(rel, transform = (s) => s) {
   const code = transform(read(rel))
     .replace(/^import .*;?$/gm, '')
     .replace(/export (const|let|function|async function) (\w+)/g, (m, kind, name) => { names.push(name); return kind + ' ' + name; });
-  return new Function(code + '\nreturn { ' + names.join(', ') + ' };')();
+  return new Function('confirmDialog', code + '\nreturn { ' + names.join(', ') + ' };')(require('./confirm-dialog-dep.cjs')().confirmDialog);
 }
 
 // A store module's default export.
@@ -1104,7 +1105,13 @@ function enviroHarness(state = {}) {
     show: (id) => { calls.show.push(id); },
     hide: (id) => { calls.hide.push(id); calls.hideWhileSaving.push(vm.editSaving); },
     msgBoxConfirm: (text, opts) => {
-      calls.confirm.push({ text, opts });
+      // confirmDialog.js hands VNode titles with the confirm-ok / confirm-cancel hooks; record
+      // their text (a failed deepEqual on a VNode would print its circular tree).
+      const titleText = (t) => (t && typeof t === 'object' ? (t.children || []).map((c) => c.text).join('') : t);
+      const titleHook = (t) => (t && typeof t === 'object' && t.data && t.data.attrs ? t.data.attrs['data-cy'] : null);
+      assert.equal(titleHook(opts.okTitle), 'confirm-ok', 'the OK button carries the shared hook');
+      assert.equal(titleHook(opts.cancelTitle), 'confirm-cancel', 'the Cancel button carries the shared hook');
+      calls.confirm.push({ text, opts: Object.assign({}, opts, { okTitle: titleText(opts.okTitle), cancelTitle: titleText(opts.cancelTitle) }) });
       control.confirm = deferred();
       return control.confirm.promise;
     },
@@ -1438,7 +1445,7 @@ checkAsync('E10 a stored write whose list refresh fails resolves refreshed:false
 
 const enviroBulkOf = (vnode) => one(byCy(vnode, 'enviro-bulk-delete'), 'enviro-bulk-delete');
 const enviroLoadAlertsOf = (vnode) => byCy(vnode, 'enviros-load-error');
-const CONFIRM_ONE = { title: 'Confirm Delete', okVariant: 'danger', okTitle: 'Delete variable', cancelTitle: 'Keep variable', autoFocusButton: 'cancel', bodyClass: 'text-break' };
+const CONFIRM_ONE = { id: 'confirm-dialog', title: 'Confirm Delete', okVariant: 'danger', okTitle: 'Delete variable', cancelTitle: 'Keep variable', autoFocusButton: 'cancel', bodyClass: 'text-break' };
 const CONFIRM_MANY = Object.assign({}, CONFIRM_ONE, { okTitle: 'Delete variables', cancelTitle: 'Keep variables' });
 
 check('F1 rows have an enviro-select checkbox; the Selected environment variables toolbar sits between the intro and the table', () => {
@@ -1780,7 +1787,7 @@ checkAsync('G6 without a loaded list add reads it first, refuses while it cannot
 
 const LEAVE_MESSAGE = 'You have unsaved changes. Leave anyway?';
 const LEAVE_OPTIONS = {
-  title: 'Unsaved Changes', okVariant: 'warning', okTitle: 'Leave without saving', cancelTitle: 'Keep editing', autoFocusButton: 'cancel',
+  id: 'confirm-dialog', title: 'Unsaved Changes', okVariant: 'warning', okTitle: 'Leave without saving', cancelTitle: 'Keep editing', autoFocusButton: 'cancel',
 };
 
 const confirmLeaveModule = lazy(() => loadModule('utils/confirmLeave.js'));
@@ -1826,7 +1833,14 @@ function confirmRecorder() {
   const rec = { calls: [], answer: null };
   rec.$bvModal = {
     msgBoxConfirm: (msg, opts) => {
-      rec.calls.push([msg, opts]);
+      // confirmDialog.js hands VNode titles (data-cy confirm-ok / confirm-cancel) when the vm can
+      // render; record their text so the option assertions read as plain data. A failed deepEqual
+      // on a VNode would try to print its circular tree.
+      const text = (t) => (t && typeof t === 'object' ? (t.children || []).map((c) => c.text).join('') : t);
+      const hook = (t) => (t && typeof t === 'object' && t.data && t.data.attrs ? t.data.attrs['data-cy'] : null);
+      if (hook(opts.okTitle) !== null) assert.equal(hook(opts.okTitle), 'confirm-ok');
+      if (hook(opts.cancelTitle) !== null) assert.equal(hook(opts.cancelTitle), 'confirm-cancel');
+      rec.calls.push([msg, Object.assign({}, opts, { okTitle: text(opts.okTitle), cancelTitle: text(opts.cancelTitle) })]);
       rec.answer = deferred();
       return rec.answer.promise;
     },

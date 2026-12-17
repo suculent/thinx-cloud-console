@@ -55,13 +55,19 @@ RUN rm -rf .git
 
 # needs to include gulp
 
-FROM nginx:1.31.3-alpine
+FROM nginx:1.31.10-alpine
 ARG WEB_HOSTNAME
 
 RUN apk add procps
 
 WORKDIR /usr/share/nginx/html
 COPY --from=0 /home/node/build/html .
+
+# Shared gluster default.conf is bind-mounted on both consoles; the classic
+# image has only /usr/share/nginx/html. Make html-next resolve to the classic
+# root so the Phase-8 flipped map default (/usr/share/nginx/html-next) still
+# serves AngularJS on rtm.thinx.cloud. Inert until the map flip (08-03).
+RUN ln -s /usr/share/nginx/html /usr/share/nginx/html-next
 
 COPY default.conf /etc/nginx/conf.d/default.conf
 RUN web_hostname="${WEB_HOSTNAME:-localhost}" \

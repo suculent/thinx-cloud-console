@@ -63,7 +63,7 @@
     </div>
     <div v-if="loading">Loading...</div>
     <div v-else-if="viewMode === 'list'" class="table-responsive">
-      <table class="table table-striped">
+      <table class="table table-striped" data-cy="devices-table">
         <thead>
           <tr>
             <th>
@@ -138,7 +138,7 @@
                 ><i class="fa fa-warning" aria-hidden="true"></i></span>
               </span>
             </td>
-            <td>{{ device.lastupdate | fromNow }}</td>
+            <td>{{ fromNow(device.lastupdate) }}</td>
             <td class="actions-cell">
               <IconButton
                 :icon="buildAction(device).icon"
@@ -148,13 +148,13 @@
                 @click="buildDevice(device)"
               />
               <IconButton
-                icon="fa fa-eye"
-                :label="hasBuild(device) ? 'View log' : 'No build yet'"
+                icon="fa fa-file-text-o"
+                :label="hasBuild(device) ? 'Log' : 'No build yet'"
                 :disabled="!hasBuild(device)"
                 data-cy="row-log"
                 @click="openLastBuild(device)"
               />
-              <IconButton icon="fa fa-pencil" label="Edit" data-cy="row-detail" @click="viewDevice(device.udid)" />
+              <IconButton icon="fa fa-eye" label="View" data-cy="row-detail" @click="viewDevice(device.udid)" />
               <IconButton icon="fa fa-trash" label="Revoke" variant="danger" data-cy="row-revoke" @click="revokeRow(device.udid)" />
             </td>
           </tr>
@@ -218,7 +218,7 @@
               ><i class="fa fa-warning" aria-hidden="true"></i></span>
             </span>
           </p>
-          <p class="mb-2 small">{{ device.lastupdate | fromNow }}</p>
+          <p class="mb-2 small">{{ fromNow(device.lastupdate) }}</p>
           <div class="d-flex align-items-center flex-nowrap">
             <div class="abc-checkbox d-inline-block mr-2">
               <input
@@ -237,13 +237,13 @@
               @click="buildDevice(device)"
             />
             <IconButton
-              icon="fa fa-eye"
-              :label="hasBuild(device) ? 'View log' : 'No build yet'"
+              icon="fa fa-file-text-o"
+              :label="hasBuild(device) ? 'Log' : 'No build yet'"
               :disabled="!hasBuild(device)"
               data-cy="card-log"
               @click="openLastBuild(device)"
             />
-            <IconButton icon="fa fa-pencil" label="Edit" class="ml-auto" data-cy="card-detail" @click="viewDevice(device.udid)" />
+            <IconButton icon="fa fa-eye" label="View" class="ml-auto" data-cy="card-detail" @click="viewDevice(device.udid)" />
           </div>
         </b-card>
       </b-col>
@@ -262,12 +262,16 @@
       </b-form-group>
       <b-form-checkbox v-model="transferForm.mig_sources" class="mb-2">Migrate source repositories</b-form-checkbox>
       <b-form-checkbox v-model="transferForm.mig_apikeys">Migrate API keys</b-form-checkbox>
+      <template #modal-footer="{ ok, cancel }">
+        <b-button variant="secondary" data-cy="transfer-cancel" @click="cancel()">Cancel</b-button>
+        <b-button variant="warning" data-cy="transfer-ok" @click="ok()">Transfer</b-button>
+      </template>
     </b-modal>
 
     <!-- Push Config Modal -->
     <b-modal id="push-config-modal" title="Push Configuration" @ok="pushConfig" ok-title="Push" ok-variant="info">
       <p>Push configuration to {{ selectedCount }} selected device(s).</p>
-      <b-form-group label="Environment variables to include">
+      <b-form-group label="Environment variables to include" data-cy="push-config-enviros">
         <b-form-checkbox
           v-for="enviro in enviros"
           :key="enviro.id"
@@ -276,7 +280,11 @@
         >{{ enviro.label }}</b-form-checkbox>
         <p v-if="!enviros.length" class="text-muted">No environment globals defined.</p>
       </b-form-group>
-      <b-form-checkbox v-model="pushForm.reset_devices">Reset devices after push</b-form-checkbox>
+      <b-form-checkbox v-model="pushForm.reset_devices" data-cy="push-config-reset">Reset devices after push</b-form-checkbox>
+      <template #modal-footer="{ ok, cancel }">
+        <b-button variant="secondary" data-cy="push-config-cancel" @click="cancel()">Cancel</b-button>
+        <b-button variant="info" data-cy="push-config-ok" @click="ok()">Push</b-button>
+      </template>
     </b-modal>
   </div>
 </template>
@@ -288,6 +296,7 @@ import PlatformBullet from '@/components/PlatformBullet/PlatformBullet';
 import IconButton from '@/components/IconButton/IconButton';
 import BuildLogDialog from '@/components/BuildLogDialog/BuildLogDialog';
 import { basePlatform, platformInfo, comparePlatformKeys } from '@/utils/platforms';
+import { confirmDialog } from '@/utils/confirmDialog';
 
 // Tip for a device without an API key (DEV-05). Legacy's text from device.html: keyhash
 // is the key chosen for the device in the console (builds use it); devices register and
@@ -312,12 +321,6 @@ const DEVICE_SYMBOLS = require.context('@/assets/thinx/ioticons', false, /^\.\/b
 export default {
   name: "Devices",
   components: { PlatformBullet, IconButton, BuildLogDialog },
-  filters: {
-    fromNow(val) {
-      if (!val) return '—';
-      return moment(val).fromNow();
-    }
-  },
   data() {
     return {
       items: [],
@@ -403,6 +406,10 @@ export default {
     this.$watch(() => this.$route.params, () => { this.loadData(); }, { immediate: true });
   },
   methods: {
+    fromNow(val) {
+      if (!val) return '—';
+      return moment(val).fromNow();
+    },
     asText,
     ...mapGetters({ getItems: 'devices/getItems', getEnviros: 'enviros/getItems', getBuildItems: 'buildlog/getItems' }),
     ...mapActions({
@@ -511,7 +518,7 @@ export default {
       this.$refs.buildLogDialog.open({ build_id: buildId });
     },
     async confirmRevoke() {
-      const confirmed = await this.$bvModal.msgBoxConfirm(
+      const confirmed = await confirmDialog(this,
         `Revoke ${this.selectedCount} device(s)? This cannot be undone.`,
         { title: 'Confirm Revoke', okVariant: 'danger', okTitle: 'Revoke' }
       );
@@ -578,7 +585,7 @@ export default {
       }
     },
     async revokeRow(udid) {
-      const confirmed = await this.$bvModal.msgBoxConfirm(
+      const confirmed = await confirmDialog(this,
         'Revoke this device? This cannot be undone.',
         { title: 'Confirm Revoke', okVariant: 'danger', okTitle: 'Revoke' }
       );

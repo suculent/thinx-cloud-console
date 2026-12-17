@@ -36,7 +36,7 @@
               <tr><td class="text-muted">Firmware</td><td>{{ device.firmware }}</td></tr>
               <tr><td class="text-muted">Version</td><td>{{ device.version }}</td></tr>
               <tr><td class="text-muted">Status</td><td>{{ device.status }}</td></tr>
-              <tr><td class="text-muted">Last seen</td><td>{{ device.lastupdate | fromNow }}</td></tr>
+              <tr><td class="text-muted">Last seen</td><td>{{ fromNow(device.lastupdate) }}</td></tr>
               <tr><td class="text-muted">Commit</td><td><code>{{ device.commit }}</code></td></tr>
               <tr>
                 <td class="text-muted">MQTT Channel</td>
@@ -52,11 +52,15 @@
 
           <b-card title="Network" class="mb-3">
             <table class="table table-sm table-borderless mb-0">
-              <tr><td class="text-muted" style="width:140px">RSSI</td><td>{{ device.rssi }}</td></tr>
+              <tr><td class="text-muted" style="width:140px">RSSI</td><td data-cy="device-rssi">{{ rssiText }}</td></tr>
               <tr v-if="device.snr !== undefined && device.snr !== null"><td class="text-muted">SNR</td><td data-cy="device-snr">{{ device.snr }}</td></tr>
               <tr><td class="text-muted">Station</td><td>{{ device.station }}</td></tr>
               <tr><td class="text-muted">Lat/Lon</td><td>{{ device.lat }}, {{ device.lon }}</td></tr>
             </table>
+            <!-- Only for a usable location (utils/deviceGeo.js); legacy 0/0 or junk shows no map. -->
+            <div v-if="mapPins.length" class="mt-2" data-cy="device-map">
+              <device-map :pins="mapPins" :height="220" />
+            </div>
           </b-card>
         </b-col>
 
@@ -265,7 +269,7 @@
                 <tbody>
                   <!-- Rows are a summary only; the full log loads only from the row's View button (G-36-3). -->
                   <tr v-for="(build, i) in buildHistory" :key="i">
-                    <td>{{ build.date | fromNow }}</td>
+                    <td>{{ fromNow(build.date) }}</td>
                     <td><code>{{ build.build_id }}</code></td>
                     <td>
                       <b-badge :variant="buildStatusVariant(build.status)">{{ build.status || '—' }}</b-badge>
@@ -292,6 +296,10 @@
       <b-form-group label="JavaScript" label-for="device-transformer-body">
         <b-form-textarea id="device-transformer-body" v-model="transformerForm.body" rows="8" class="text-monospace" />
       </b-form-group>
+      <template #modal-footer="{ ok, cancel }">
+        <b-button variant="default" data-cy="device-transformer-cancel" @click="cancel()">Close without creating</b-button>
+        <b-button variant="primary" data-cy="device-transformer-ok" :disabled="transformerSaving" @click="ok()">Create &amp; Assign</b-button>
+      </template>
     </b-modal>
     <BuildLogDialog ref="buildLogDialog" />
     <b-modal id="transfer-modal" title="Transfer Device" @ok="transferDevice" ok-title="Transfer" ok-variant="warning">
@@ -299,8 +307,12 @@
       <b-form-group label="Target owner email" label-for="transfer-to">
         <b-form-input id="transfer-to" v-model="transferForm.to" placeholder="owner@example.com" required />
       </b-form-group>
-      <b-form-checkbox v-model="transferForm.mig_sources" class="mb-2">Migrate source repositories</b-form-checkbox>
-      <b-form-checkbox v-model="transferForm.mig_apikeys">Migrate API keys</b-form-checkbox>
+      <b-form-checkbox v-model="transferForm.mig_sources" class="mb-2" data-cy="transfer-mig-sources">Migrate source repositories</b-form-checkbox>
+      <b-form-checkbox v-model="transferForm.mig_apikeys" data-cy="transfer-mig-apikeys">Migrate API keys</b-form-checkbox>
+      <template #modal-footer="{ ok, cancel }">
+        <b-button variant="secondary" data-cy="device-transfer-cancel" @click="cancel()">Cancel</b-button>
+        <b-button variant="warning" data-cy="device-transfer-ok" @click="ok()">Transfer</b-button>
+      </template>
     </b-modal>
   </div>
   <div v-else-if="loading" class="text-center py-5">
@@ -320,7 +332,10 @@ import moment from 'moment';
 import { parseEnvironmentJSON } from '@/utils/envJson';
 import { buildStatusVariant, hasBuildLog } from '@/utils/buildLog';
 import { confirmLeave } from '@/utils/confirmLeave';
+import { confirmDialog } from '@/utils/confirmDialog';
 import { platformInfo } from '@/utils/platforms';
+import { devicePins, formatRssi } from '@/utils/deviceGeo';
+import DeviceMap from '@/components/DeviceMap/DeviceMap';
 import { CATEGORIES, DEFAULT_CATEGORY, ICON_COUNT, iconNumber, iconFileNumber, normalizeCategory, timezoneNames, timezoneAbbr, timeInZone, cleanTags, sameSet } from '@/utils/deviceSettings';
 
 // The medium iot icons, as on the device list (Devices.vue DEVICE_SYMBOLS). Resolved on first
@@ -333,13 +348,7 @@ function deviceSymbol(raw) {
 
 export default {
   name: "DeviceDetail",
-  components: { BuildLogDialog },
-  filters: {
-    fromNow(val) {
-      if (!val) return '—';
-      return moment(val).fromNow();
-    }
-  },
+  components: { BuildLogDialog, DeviceMap },
   data() {
     return {
       device: null,
@@ -395,6 +404,13 @@ export default {
     },
   },
   computed: {
+    rssiText() {
+      return this.device ? formatRssi(this.device.rssi) : '—';
+    },
+    // One pin, or none when the device has no usable location.
+    mapPins() {
+      return this.device ? devicePins([this.device]) : [];
+    },
     // Same gate as the Legacy Auto Update row and the device list's Build action.
     buildSupported() {
       return !!this.device && platformInfo(this.device.platform).build === true;
@@ -511,6 +527,10 @@ export default {
     if (leaving) next(); else next(false);
   },
   methods: {
+    fromNow(val) {
+      if (!val) return '—';
+      return moment(val).fromNow();
+    },
     buildStatusVariant,
     hasBuildLog,
     openBuildLog(build) { this.$refs.buildLogDialog.open(build); },
@@ -756,7 +776,7 @@ export default {
       return (result && (text(result.message) || text(result.response))) || 'Build failed.';
     },
     async revokeDevice() {
-      const confirmed = await this.$bvModal.msgBoxConfirm('Revoke this device? This cannot be undone.', {
+      const confirmed = await confirmDialog(this, 'Revoke this device? This cannot be undone.', {
         title: 'Confirm Revoke', okVariant: 'danger', okTitle: 'Revoke',
       });
       if (!confirmed) return;

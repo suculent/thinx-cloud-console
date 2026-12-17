@@ -9,7 +9,8 @@
     <b-tabs v-else v-model="activeTabIndex" content-class="mt-3">
 
       <!-- Audit Log Tab -->
-      <b-tab title="Audit Log">
+      <b-tab title="Audit Log" :title-link-attributes="{ 'data-cy': 'tab-audit-log' }">
+        <div data-cy="pane-audit">
         <b-form inline class="mb-2">
           <label class="mr-2 mb-0">From</label>
           <b-form-input type="date" data-cy="date-from" v-model="dateFrom" class="mr-3" style="max-width:180px" />
@@ -36,7 +37,7 @@
           </thead>
           <tbody>
             <tr v-for="(item, i) in filteredAudit" :key="i" :class="rowClass(item)" data-cy="audit-row">
-              <td style="white-space:nowrap">{{ item.date | formatDate }}</td>
+              <td style="white-space:nowrap">{{ formatDate(item.date) }}</td>
               <td>{{ item.message }}</td>
               <td>
                 <b-badge
@@ -81,10 +82,12 @@
           ><i class="la la-exclamation-circle text-danger log-paging-icon" aria-hidden="true"></i>Couldn't load older entries. Select Load more to try again.</span>
         </div>
         <div class="sr-only" aria-live="polite" aria-atomic="true" data-cy="audit-paging-status">{{ auditStatus }}</div>
+        </div>
       </b-tab>
 
       <!-- Build Log Tab -->
-      <b-tab title="Build Log">
+      <b-tab title="Build Log" :title-link-attributes="{ 'data-cy': 'tab-build-log' }">
+        <div data-cy="pane-build">
         <b-form inline class="mb-2">
           <label class="mr-2 mb-0">From</label>
           <b-form-input type="date" data-cy="date-from" v-model="dateFrom" class="mr-3" style="max-width:180px" />
@@ -108,7 +111,7 @@
                  screen-reader users get the row's "View" button, so the row keeps its table
                  semantics (35 WR-01). -->
             <tr v-for="(item, i) in filteredBuilds" :key="i" data-cy="build-row" :class="{ 'build-row': hasBuildLog(item) }" v-on="rowListeners(item)">
-              <td class="text-nowrap">{{ item.date | formatDate }}</td>
+              <td class="text-nowrap">{{ formatDate(item.date) }}</td>
               <td>{{ item.name }}</td>
               <td>
                 <b-badge :variant="buildStatusVariant(item.status)">{{ item.status || '—' }}</b-badge>
@@ -166,6 +169,7 @@
           ><i class="la la-exclamation-circle text-danger log-paging-icon" aria-hidden="true"></i>Couldn't load older entries. Select Load more to try again.</span>
         </div>
         <div class="sr-only" aria-live="polite" aria-atomic="true" data-cy="build-paging-status">{{ buildStatus }}</div>
+        </div>
       </b-tab>
 
     </b-tabs>
@@ -182,12 +186,6 @@ import { buildStatusVariant, hasBuildLog } from "@/utils/buildLog";
 export default {
   name: "History",
   components: { BuildLogDialog },
-  filters: {
-    formatDate(val) {
-      if (!val) return '—';
-      return new Date(val).toLocaleString();
-    },
-  },
   data() {
     return {
       loading: true,
@@ -290,6 +288,10 @@ export default {
     auditFlagFilter() { this.syncFiltersToQuery(); },
   },
   methods: {
+    formatDate(val) {
+      if (!val) return '—';
+      return new Date(val).toLocaleString();
+    },
     buildStatusVariant,
     hasBuildLog,
     openBuildLog(build) { this.$refs.buildLogDialog.open(build); },

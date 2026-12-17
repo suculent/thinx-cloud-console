@@ -24,7 +24,7 @@
       <!-- Timeline chart section (DASH-03) -->
       <b-row class="mb-4">
         <b-col cols="12">
-          <b-card title="Device Check-ins">
+          <b-card title="Device Check-ins" data-cy="checkins-card">
             <div class="mb-3">
               <b-button
                 size="sm"
@@ -53,6 +53,16 @@
         </b-col>
       </b-row>
 
+      <!-- Device map: one pin per device with a usable reported location (utils/deviceGeo.js). -->
+      <b-row class="mb-4">
+        <b-col cols="12">
+          <b-card title="Device map" data-cy="dashboard-device-map">
+            <div v-if="!mapPins.length" class="text-muted" data-cy="device-map-empty">No device has reported a location yet.</div>
+            <device-map v-else :pins="mapPins" :height="380" clickable @select="openDevice" />
+          </b-card>
+        </b-col>
+      </b-row>
+
       <!-- Recent audit events (DASH-05) and Recent builds (DASH-04) -->
       <b-row>
         <b-col md="6" class="mb-4">
@@ -62,7 +72,7 @@
               <thead><tr><th>Time</th><th>Event</th></tr></thead>
               <tbody>
                 <tr v-for="(item, i) in auditItems.slice(0, 10)" :key="i">
-                  <td class="text-muted" style="white-space:nowrap">{{ item.date | shortDate }}</td>
+                  <td class="text-muted" style="white-space:nowrap">{{ shortDate(item.date) }}</td>
                   <td>{{ item.message }}</td>
                 </tr>
               </tbody>
@@ -78,7 +88,7 @@
               <thead><tr><th>Time</th><th>Device</th><th>Status</th><th>Actions</th></tr></thead>
               <tbody>
                 <tr v-for="(item, i) in buildItems.slice(0, 10)" :key="i">
-                  <td class="text-nowrap">{{ item.date | shortDate }}</td>
+                  <td class="text-nowrap">{{ shortDate(item.date) }}</td>
                   <td>{{ formatBuildName(item) }}</td>
                   <td>
                     <b-badge :variant="badgeVariant(item.status)">{{ item.status || '—' }}</b-badge>
@@ -112,18 +122,14 @@ import { mapGetters, mapActions } from 'vuex';
 import { buildStatusVariant, hasBuildLog } from '@/utils/buildLog';
 import BuildLogDialog from '@/components/BuildLogDialog/BuildLogDialog';
 import CheckinsTimeline from './components/CheckinsTimeline/CheckinsTimeline.vue';
+import DeviceMap from '@/components/DeviceMap/DeviceMap';
+import { devicePins } from '@/utils/deviceGeo';
 import hostnameMixin from '@/mixins/hostnames';
 
 export default {
   name: "Dashboard",
   mixins: [hostnameMixin],
-  components: { CheckinsTimeline, BuildLogDialog },
-  filters: {
-    shortDate(val) {
-      if (!val) return '—';
-      return new Date(val).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-    },
-  },
+  components: { CheckinsTimeline, BuildLogDialog, DeviceMap },
   data() {
     return {
       loading: true,
@@ -190,6 +196,11 @@ export default {
         },
       ];
     },
+    // Read through the store getter (not the one-off count in loadData), so the pins follow
+    // every later device list refresh.
+    mapPins() {
+      return devicePins(this.getDevices());
+    },
     timelineCheckins() {
       return (this.getTimeline() && this.getTimeline().CHECKINS) || [];
     },
@@ -198,6 +209,10 @@ export default {
     this.loadData();
   },
   methods: {
+    shortDate(val) {
+      if (!val) return '—';
+      return new Date(val).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    },
     ...mapGetters({ getStats: 'stats/getStats', getToday: 'stats/getToday', getTimeline: 'stats/getTimeline', getDevices: 'devices/getItems', getAudit: 'auditlog/getItems', getBuildLog: 'buildlog/getItems', getProfile: 'profile/getProfile' }),
     ...mapActions({ fetchDashboard: 'stats/fetchDashboard', fetchToday: 'stats/fetchToday', fetchDevices: 'devices/fetchItems' }),
     extractMetric(data, key) {
@@ -231,6 +246,9 @@ export default {
       return buildStatusVariant(status);
     },
     hasBuildLog,
+    openDevice(udid) {
+      if (udid) this.$router.push({ name: 'DeviceDetail', params: { udid } });
+    },
     // The dialog refuses a row without a build_id, a second guard behind the template (UI-B13).
     openBuildLog(build) {
       this.$refs.buildLogDialog.open(build);

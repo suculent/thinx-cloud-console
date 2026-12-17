@@ -93,6 +93,7 @@ function loadSfc(rel, deps = {}) {
     mapActions: () => ({}),
     moment: () => ({ fromNow: () => 'a moment ago' }),
     require: fakeRequire,
+    ...require('./confirm-dialog-dep.cjs')(),
     ...deps,
   };
   const mod = { exports: {} };
@@ -223,6 +224,7 @@ const platforms = lazy(() => loadModule('utils/platforms.js'));
 
 const EXPECTED = {
   arduino: 'Arduino',
+  'esp-idf': 'ESP-IDF',
   platformio: 'Platform.io',
   nodemcu: 'NodeMCU',
   pine64: 'Pine64',
@@ -238,7 +240,9 @@ check('basePlatform maps known values onto their key and the rest onto unknown',
   const cases = [
     ['arduino:esp8266', 'arduino'], ['PlatformIO', 'platformio'], [' nodemcu ', 'nodemcu'],
     ['', 'unknown'], [null, 'unknown'], [undefined, 'unknown'], ['unknown', 'unknown'],
-    ['unknown_platform', 'unknown'], ['foo', 'unknown'], ['esp-idf:foo', 'unknown'],
+    ['unknown_platform', 'unknown'], ['foo', 'unknown'], ['weird:foo', 'unknown'],
+    // esp-idf is a known platform since #589; the board suffix is dropped (collapses to the key).
+    ['esp-idf:foo', 'esp-idf'], ['esp-idf:esp32s3', 'esp-idf'],
     // The backend's MicroPython plugin reports "python" (44 WR-01).
     ['python', 'micropython'], ['Python', 'micropython'], ['python:esp32', 'micropython'],
     // The API also accepts "mongooseos" for MongooseOS (deployment.js supportedPlatform).
@@ -247,12 +251,13 @@ check('basePlatform maps known values onto their key and the rest onto unknown',
   cases.forEach(([raw, key]) => assert.equal(basePlatform(raw), key, JSON.stringify(raw)));
 });
 
-check('PLATFORMS holds exactly the nine palette keys and labels; only sigfox has build false', () => {
+check('PLATFORMS holds exactly the ten palette keys and labels; sigfox and esp-idf have build false', () => {
   const { PLATFORMS } = platforms();
   assert.deepEqual(Object.keys(PLATFORMS).sort(), Object.keys(EXPECTED).sort());
   Object.keys(EXPECTED).forEach((k) => {
     assert.equal(PLATFORMS[k].label, EXPECTED[k], k);
-    assert.equal(PLATFORMS[k].build, k !== 'sigfox', k + ' build');
+    // esp-idf (#589) is vendor-firmware only like sigfox (no THiNX builder; deployment.js parity).
+    assert.equal(PLATFORMS[k].build, k !== 'sigfox' && k !== 'esp-idf', k + ' build');
   });
 });
 
@@ -307,7 +312,7 @@ check('PlatformBullet renders the Micropython bullet for the backend value pytho
 });
 
 check('PlatformBullet renders unknown for unknown_platform, empty and null, never the input', () => {
-  ['unknown_platform', '', null, 'esp-idf:foo'].forEach((raw) => {
+  ['unknown_platform', '', null, 'weird:foo'].forEach((raw) => {
     const v = renderBullet(raw);
     assert.deepEqual(classList(v).sort(), ['platform-bullet', 'platform-unknown'], String(raw));
     assert.equal(textOf(v), 'unknown', String(raw));
@@ -1083,8 +1088,8 @@ check('each row ends in td.actions-cell whose Edit IconButton opens DeviceDetail
     assert.ok(classList(cell).includes('actions-cell'), dev.alias + ' last cell is .actions-cell');
     const edit = iconButtonsOf(cell).filter((n) => cyOf(n) === 'row-detail');
     assert.equal(edit.length, 1, dev.alias + ' one row-detail IconButton');
-    assert.equal(edit[0].componentOptions.propsData.icon, 'fa fa-pencil');
-    assert.equal(edit[0].componentOptions.propsData.label, 'Edit');
+    assert.equal(edit[0].componentOptions.propsData.icon, 'fa fa-eye');
+    assert.equal(edit[0].componentOptions.propsData.label, 'View');
     pushed.length = 0;
     edit[0].componentOptions.listeners.click();
     assert.deepEqual(pushed, [{ name: 'DeviceDetail', params: { udid: dev.udid } }], dev.alias + ' push');
@@ -1141,8 +1146,8 @@ function checkBuildAndLog(top, dev, prefix, vm) {
   const log = iconButtonsOf(top).filter((n) => cyOf(n) === prefix + '-log');
   assert.equal(log.length, 1, dev.alias + ' one ' + prefix + '-log');
   const lp = propsOf(log[0]);
-  assert.equal(lp.icon, 'fa fa-eye', dev.alias + ' log icon');
-  assert.equal(lp.label, want.log ? 'View log' : 'No build yet', dev.alias + ' log label');
+  assert.equal(lp.icon, 'fa fa-file-text-o', dev.alias + ' log icon');
+  assert.equal(lp.label, want.log ? 'Log' : 'No build yet', dev.alias + ' log label');
   assert.equal(!!lp.disabled, !want.log, dev.alias + ' log disabled');
   const opened = [];
   vm.$refs.buildLogDialog = { open: (b) => opened.push(b) };
@@ -1278,7 +1283,7 @@ check('View log opens the newest build of the device, failed ones included, else
       const log = iconButtonsOf(top).filter((n) => cyOf(n) === prefix + '-log')[0];
       const lp = propsOf(log);
       const id = want[dev.udid];
-      assert.equal(lp.label, id ? 'View log' : 'No build yet', viewMode + ' ' + dev.alias + ' label');
+      assert.equal(lp.label, id ? 'Log' : 'No build yet', viewMode + ' ' + dev.alias + ' label');
       assert.equal(!!lp.disabled, !id, viewMode + ' ' + dev.alias + ' disabled');
       const opened = [];
       vm.$refs.buildLogDialog = { open: (b) => opened.push(b) };
@@ -1311,7 +1316,7 @@ checkAsync('buildDevice sends nothing for a disabled state', async () => {
   assert.deepEqual(calls, []);
 });
 
-check('table actions: Build, View log, Edit, Revoke, all IconButtons; Revoke keeps its confirmation', () => {
+check('table actions: Build, Log, View, Revoke, all IconButtons; Revoke keeps its confirmation', () => {
   const { vm, vnode } = renderActions({ viewMode: 'list' });
   const asked = [];
   vm.$bvModal = { msgBoxConfirm: (body, opts) => { asked.push([body, opts]); return Promise.resolve(false); } };
@@ -1329,11 +1334,17 @@ check('table actions: Build, View log, Edit, Revoke, all IconButtons; Revoke kee
     assert.equal(asked[0][0], 'Revoke this device? This cannot be undone.');
     assert.equal(asked[0][1].title, 'Confirm Revoke');
     assert.equal(asked[0][1].okVariant, 'danger');
-    assert.equal(asked[0][1].okTitle, 'Revoke');
+    // confirmDialog.js hands VNode titles carrying the shared data-cy hooks (never assert on a
+    // VNode directly: a failed equality would try to print its circular tree).
+    const okNode = asked[0][1].okTitle;
+    assert.equal(okNode.children.map((c) => c.text).join(''), 'Revoke', dev.alias + ' OK title');
+    assert.equal(okNode.data.attrs['data-cy'], 'confirm-ok');
+    assert.equal(asked[0][1].cancelTitle.data.attrs['data-cy'], 'confirm-cancel');
+    assert.equal(asked[0][1].id, 'confirm-dialog');
   });
 });
 
-check('grid actions: one non-wrapping row of checkbox, Build, View log, Edit (pushed right); no Revoke', () => {
+check('grid actions: one non-wrapping row of checkbox, Build, Log, View (pushed right); no Revoke', () => {
   const { vm, vnode } = renderActions({ viewMode: 'grid' });
   const pushed = [];
   vm.$router = { push: (to) => pushed.push(to) };
@@ -1348,8 +1359,8 @@ check('grid actions: one non-wrapping row of checkbox, Build, View log, Edit (pu
     assert.deepEqual(parts.slice(1).map(cyOf), ['card-build', 'card-log', 'card-detail']);
     parts.slice(1).forEach((p) => assert.ok(isComponent(p, 'IconButton'), dev.alias + ' ' + cyOf(p) + ' is an IconButton'));
     const edit = parts[3];
-    assert.deepEqual([propsOf(edit).icon, propsOf(edit).label], ['fa fa-pencil', 'Edit']);
-    assert.ok(classList(edit).includes('ml-auto'), dev.alias + ' Edit pushed right');
+    assert.deepEqual([propsOf(edit).icon, propsOf(edit).label], ['fa fa-eye', 'View']);
+    assert.ok(classList(edit).includes('ml-auto'), dev.alias + ' View pushed right');
     pushed.length = 0;
     edit.componentOptions.listeners.click();
     assert.deepEqual(pushed, [{ name: 'DeviceDetail', params: { udid: dev.udid } }]);

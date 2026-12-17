@@ -69,6 +69,7 @@
 <script>
 import { mapGetters, mapActions } from 'vuex';
 import IconButton from '@/components/IconButton/IconButton';
+import { confirmDialog } from '@/utils/confirmDialog';
 import { validateKeyName, keyNameMessage, isReservedKeyName } from '@/utils/keyNames';
 
 // 45-REVIEW IN-03: the key is gone, so "Try again" would never succeed.
@@ -177,7 +178,7 @@ export default {
       this.confirming = true;
       let confirmed = false;
       try {
-        confirmed = await this.$bvModal.msgBoxConfirm(
+        confirmed = await confirmDialog(this,
           'Delete the deploy key "' + item.name + '"? This cannot be undone. Repositories that use it stop building until a new key is generated and added to the Git host.',
           { title: 'Confirm Delete', okVariant: 'danger', okTitle: 'Delete', cancelTitle: 'Keep key', autoFocusButton: 'cancel', bodyClass: 'text-break' });
       } catch (e) { confirmed = false; }
@@ -205,7 +206,7 @@ export default {
       this.confirming = true;
       let confirmed = false;
       try {
-        confirmed = await this.$bvModal.msgBoxConfirm(
+        confirmed = await confirmDialog(this,
           'Delete ' + count + '? This cannot be undone. Repositories that use ' + (one ? 'it' : 'them') + ' stop building until a new key is generated and added to the Git host.',
           { title: 'Confirm Delete', okVariant: 'danger', okTitle: 'Delete', cancelTitle: one ? 'Keep key' : 'Keep keys', autoFocusButton: 'cancel', bodyClass: 'text-break' });
       } catch (e) { confirmed = false; }
