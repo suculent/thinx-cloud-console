@@ -86,4 +86,27 @@ then `nginx -s reload` on `thinx_vue` + `thinx_console`. (Or keep the flip and t
 - Deploy provenance went through the **`thinx-swarm`** repo (where `console/default.conf` lives and is
   the gluster checkout's origin), not a console-repo push.
 
+## Post-cutover fixes (2026-12-17, found during the login/reset smoke)
+
+Two reset-flow bugs surfaced once Vue 3 was the default and were fixed test-first and deployed:
+
+1. **Reset link host** — `owner.js` built every reset link on `public_url` (rtm), so a vue-origin
+   reset (`/#/password-reset`) landed on the legacy AngularJS host, not the Vue reset page. Added
+   `app_config.console_url` (= `https://console.thinx.cloud`); vue-origin resets now go there
+   (fallback to `public_url` when unset / for legacy origins). URL building extracted to the pure,
+   unit-tested `lib/thinx/password_reset_url.js` (`spec/node/PasswordResetUrl.test.js`, 8/8).
+2. **Missing username field** — the Vue reset-confirm form had no `autocomplete="username"` field, so
+   password managers could not map the new password to the login. The API redirect now carries
+   `&username=`; `PasswordReset.vue` renders a readonly `autocomplete="username"` field from it
+   (vitest in `tests/logic/password-reset.spec.js`).
+
+Deployed: console `840dc9c`, parent `985529e8` (API) + `562073f2` (submodule bump); runtime
+`console_url` added to `/mnt/gluster/thinx/conf/config.json` (backup `/root/config.json.pre-consoleurl-20261217T102156Z`).
+Verified live: API resolves `console_url=https://console.thinx.cloud`; the Vue `/#/password-reset?...&username=`
+page renders the readonly username field before the new-password field (bundle `index-BIVGhafu.js`).
+End-to-end confirmation of the actual reset *email* link (requires staging a real reset key) is left
+to the operator. **Persistence TODO:** mirror `console_url` into the private `thinx-swarm` deployment
+config source so a full `restart.sh` / `docker stack deploy` does not drop it (the live edit is on the
+gluster config only). This corrects the erroneous "superseded / not needed" note in 08-02-SUMMARY.
+
 ## Self-Check: PASSED

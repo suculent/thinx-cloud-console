@@ -17,7 +17,7 @@ key-files:
     - src/Dockerfile
 key-decisions:
   - "Blocker fix = option A (symlink): classic image gets /usr/share/nginx/html-next -> /usr/share/nginx/html, so a flipped map default serving html-next still serves AngularJS on rtm. Inert until the flip."
-  - "owner.js console_url / reset_host diff from the plan is SUPERSEDED, not applied. Deployed owner.js (AUTH-RESET-ORIGIN, lib/thinx/owner.js:541-548) already uses a single canonical host (app_config.public_url) for every console landing and differs only by path. public_url = https://rtm.thinx.cloud (verified live), which the flip leaves serving AngularJS, so error.html/auth.html/password.html all stay 200. No console_url key, no API redeploy."
+  - "CORRECTION (2026-12-17): the owner.js console_url / reset_host change was WRONGLY judged 'superseded' here. It was right for OAuth landings (error.html/auth.html on public_url=rtm stay 200) but WRONG for password reset: a vue-origin reset builds public_url + '/#/password-reset' = rtm/#/password-reset, which renders AngularJS, not the Vue reset page. Found during the 2026-12-17 login smoke. Fixed: added app_config.console_url (= https://console.thinx.cloud), owner.js now routes vue-origin resets there (+ carries &username), runtime config updated, deployed. See parent 985529e8 / console 840dc9c and 08-03-SUMMARY § Post-cutover fix."
 requirements: [CUT-02]
 status: complete
 commits: 2
@@ -73,10 +73,12 @@ reset-console-host question to a no-op.
   `vue-console-registry`), triggered by a parent `thinx-staging` push; the console repo's own `vue`
   job is branch-filtered to `thinx-console` and does not run on `thinx-staging`.
 
-## Known follow-up (not a blocker)
-- A `vue`-origin reset link points at `rtm.thinx.cloud/#/password-reset` (public_url), i.e. the
-  AngularJS host, not the Vue 3 console. This is pre-existing behaviour, unchanged by the flip. If
-  Vue-origin reset links should eventually land on the Vue 3 console, that is a separate, deliberate
-  change (introduce `console_url` then) — out of scope for the cutover.
+## Known follow-up — RESOLVED 2026-12-17 (was mis-labelled "not a blocker")
+- A `vue`-origin reset link pointed at `rtm.thinx.cloud/#/password-reset` (public_url), i.e. the
+  AngularJS host, not the Vue 3 console. This was NOT benign: the operator hit it during the login
+  smoke (the reset rendered the legacy AngularJS page). Fixed by introducing `app_config.console_url`
+  and routing vue-origin resets there, plus carrying `&username=` so the Vue reset page can expose a
+  hidden `autocomplete="username"` field. Shipped + verified live (parent `985529e8`, console
+  `840dc9c`, runtime `console_url` added). See 08-03-SUMMARY § Post-cutover fixes.
 
 ## Self-Check: PASSED
