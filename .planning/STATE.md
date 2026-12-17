@@ -4,17 +4,17 @@ milestone: v2.0
 milestone_name: Vue 3.5 Migration
 current_phase: 8
 current_phase_name: Cutover & Retirement
-status: awaiting-operator-cutover
-stopped_at: Phase 08 planned (4 plans) + 08-01 (ESM browser note) done; halted at 08-02 (operator pre-flip prerequisites). The flip, rollback window and retirement are operator/time-gated — the milestone cannot auto-complete.
-last_updated: "2026-12-13T19:30:00.000Z"
-last_activity: 2026-12-13
-last_activity_desc: Phase 08 researched + planned + checked (plan-checker PASSED); 08-01 ESM browser-target doc landed; remaining 08-02/03/04 are operator-gated (flip is a production deploy; retirement is a release-cycle away)
-state_head: 73c555e0000000000000000000000000000000000
+status: flip-live-rollback-window-open
+stopped_at: THE FLIP IS LIVE (2026-12-17). 08-01/02/03 done; Vue 3 is the default console at console.thinx.cloud (Vue 2 via thx_console=legacy). Only 08-04 (retirement) remains — window-gated, one release cycle away — so the milestone still cannot auto-complete.
+last_updated: "2026-12-17T09:50:00.000Z"
+last_activity: 2026-12-17
+last_activity_desc: Dark-first cutover executed and verified live — dark delivery validated in a real browser (0 CSP violations), then the map default flipped to Vue 3; LIVE-HEADERS OK; rollback point saved on micro. owner.js console_url change found superseded (public_url=rtm model is flip-safe); no API redeploy.
+state_head: 9ba3672
 progress:
   total_phases: 8
   completed_phases: 7
   total_plans: 64
-  completed_plans: 61
+  completed_plans: 63
   percent: 88
 ---
 
@@ -30,14 +30,16 @@ See: `.planning/PROJECT.md` (updated 2026-12-03 after Phase 01)
 ## Current Position
 
 Phase: 8 — Cutover & Retirement
-Plan: 08-02 (operator pre-flip prerequisites — blocking-human; NOT yet run)
-Status: Phase 8 planned + checked (plan-checker PASSED). 08-01 (ESM browser-target doc) done. Halted at the operator-gated cutover. The milestone is NOT complete: Vue 2 still serves by default; the flip is a production deploy only the operator performs, and retirement is gated on a one-release-cycle window.
-Last activity: 2026-12-13 — Phase 08 planned; 08-01 landed; handed the operator the cutover runbook
+Plan: 08-04 (retirement — DEFERRED, window-gated; one release cycle away)
+Status: THE FLIP IS LIVE (2026-12-17). 08-01 ✓, 08-02 ✓ (symlink deployed; owner.js console_url superseded), 08-03 ✓ (dark-first cutover → default flipped to Vue 3). Vue 3 is now the default console at console.thinx.cloud; Vue 2 reachable via `thx_console=legacy` for the rollback window. LIVE-HEADERS OK; rollback point `/root/console-default.conf.pre-flip-20261217T094512Z` on micro. The milestone is NOT complete: only retirement (08-04) remains and it is gated on the one-release-cycle window.
+Last activity: 2026-12-17 — executed + verified the production cutover (dark delivery browser-validated, then flipped); see 08-02-SUMMARY / 08-03-SUMMARY
+
+Rollback-window opened: 2026-12-17T09:45Z (flip reload). Instant revert = restore the pre-flip backup in place + `nginx -s reload` both services (see 08-03-SUMMARY § Rollback). 08-04 retirement must not run until this window is deemed closed.
 
 Phase 8 plan set (operator runbook, nothing pushed):
 - 08-01 ✓ ESM-only browser-target note (README + parent AGENTS.md); baseline Chrome/Edge 111, Firefox 114, Safari 16.4
-- 08-02 ⏳ OPERATOR pre-flip prereqs: (1) add `html-next → html` symlink to the CLASSIC src/Dockerfile + rebuild thinx_console (fixes the shared-mount 404 blocker — the gluster default.conf is bind-mounted on both rtm's classic console and the Vue service), (2) prep the reset-console-host fix in parent lib/thinx/owner.js:547-548 (add app_config.console_url, apply at the flip release)
-- 08-03 ⏳ OPERATOR the flip: staging rehearsal of flip+rollback on BOTH services, then the 4-file lockstep map edit (invert default→html-next, add "legacy"→html) pre-staged repo-first in thinx-swarm and applied via `docker service update --force`; verify with console-live-headers.sh + check-console-headers.js (map-only edit → CSP/headers byte-identical; 7442 untouched)
+- 08-02 ✓ DONE: (1) `html-next → html` symlink in the CLASSIC src/Dockerfile deployed (console `11f55b7`), clearing the shared-mount 404 blocker; (2) reset-console-host fix NOT needed — deployed owner.js already uses the single-host `public_url` model (public_url=rtm, flip-safe); the `console_url` plan item is superseded. See 08-02-SUMMARY.
+- 08-03 ✓ DONE (2026-12-17): dark-first cutover. Dark delivery (map seam, default still Vue 2) activated + browser-validated live via the `next` cookie (0 CSP violations), then the map default flipped to Vue 3 with `"legacy"→html` added. Provenance in `thinx-swarm` (`181746f` dark, `aef9aa9` flip); live gluster file written in place (inode preserved) + `nginx -s reload` both services. LIVE-HEADERS OK. See 08-03-SUMMARY.
 - 08-04 ⏳ OPERATOR retirement (DEFERRED, window-gated): after the one-release-cycle window elapses, remove the Vue 2 stage/dist + map, promote vue/next/→vue/, drop --openssl-legacy-provider, delete freeze machinery, update docs; CSP subtraction stays deferred (SEC-CSP-05/DEFER-05)
 
 Delivered this phase (all locally green, nothing pushed):
@@ -170,11 +172,17 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-12
-Stopped at: Phase 07 complete, ready to plan Phase 8
+Last session: 2026-12-17
+Stopped at: THE FLIP IS LIVE — 08-01/02/03 done; only 08-04 (retirement) remains, window-gated
 Resume file: None
 
-**Next action (v2.0 autonomous run):** plan + execute Phase 7 — Parity Sweep & Hardening (same specs green on BOTH apps, CSP smoke under prod CSP, Rollbar redaction, screenshot diff, manual walks for PROF-04/DASH-04), then Phase 8 — Cutover & Retirement. Phase 7 owns the first real `oracle_vue_next` CI run (push is operator-gated; `thinx-staging` is ~125 commits ahead of origin). phase.complete's `next_phase=4` is a known quirk — `roadmap.analyze` authoritatively returns 7.
+**Next action (v2.0):** nothing to run now — the production cutover is complete and verified; the
+rollback window (opened 2026-12-17T09:45Z) is observing. When the operator deems the window closed
+(one release cycle, Vue 3 default stable, no need for the `legacy` escape hatch), execute **08-04 —
+retirement** (DEFERRED): remove the Vue 2 stage/dist + the map seam, promote `vue/next/ → vue/`, drop
+`--openssl-legacy-provider`, delete the freeze machinery, update docs; CSP subtraction stays deferred
+(SEC-CSP-05/DEFER-05). Only after 08-04 does the milestone complete. Do NOT run 08-04 while the
+rollback window is open.
 
 (Historical Phase-01 resume detail retained below.)
 
